@@ -1,0 +1,201 @@
+[gd_scene format=3 uid="uid://bonnpm7nopf41"]
+
+[ext_resource type="Script" uid="uid://b3hf5ivw5v2tk" path="res://editor/editor_shell.gd" id="3_shell"]
+[ext_resource type="Script" uid="uid://nr72pfaup2vu" path="res://editor/stage_canvas.gd" id="4_stage"]
+
+[node name="Control" type="CanvasLayer" unique_id=1398044201]
+script = ExtResource("3_shell")
+
+[node name="ColorRect" type="VBoxContainer" parent="." unique_id=1231693356]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/separation = 0
+
+[node name="顶栏" type="PanelContainer" parent="ColorRect" unique_id=1182682177]
+custom_minimum_size = Vector2(0, 42)
+layout_mode = 2
+
+[node name="HBoxContainer" type="HBoxContainer" parent="ColorRect/顶栏" unique_id=2125617443]
+layout_mode = 2
+theme_override_constants/separation = 3
+
+[node name="Button1" type="Button" parent="ColorRect/顶栏/HBoxContainer" unique_id=1585868077]
+layout_mode = 2
+text = "返回"
+
+[node name="Button2" type="Button" parent="ColorRect/顶栏/HBoxContainer" unique_id=313561535]
+layout_mode = 2
+text = "地图"
+
+[node name="Button3" type="Button" parent="ColorRect/顶栏/HBoxContainer" unique_id=1939549302]
+layout_mode = 2
+text = "运行"
+
+[node name="Button4" type="Button" parent="ColorRect/顶栏/HBoxContainer" unique_id=1912461917]
+layout_mode = 2
+text = "编辑"
+
+[node name="分隔" type="VSeparator" parent="ColorRect/顶栏/HBoxContainer" unique_id=522076560]
+layout_mode = 2
+
+[node name="产品名" type="Label" parent="ColorRect/顶栏/HBoxContainer" unique_id=687422933]
+layout_mode = 2
+text = "文字游戏"
+vertical_alignment = 1
+
+[node name="编辑器标记" type="Label" parent="ColorRect/顶栏/HBoxContainer" unique_id=915477849]
+layout_mode = 2
+text = "编辑器"
+vertical_alignment = 1
+
+[node name="弹性空白" type="Control" parent="ColorRect/顶栏/HBoxContainer" unique_id=1089370331]
+layout_mode = 2
+size_flags_horizontal = 3
+mouse_filter = 2
+
+[node name="画布规格" type="Label" parent="ColorRect/顶栏/HBoxContainer" unique_id=1972206729]
+layout_mode = 2
+text = "32 × 18  ·  创作空间"
+vertical_alignment = 1
+
+[node name="物件栏" type="PanelContainer" parent="ColorRect" unique_id=2044974726]
+custom_minimum_size = Vector2(0, 102)
+layout_mode = 2
+
+[node name="ScrollContainer" type="ScrollContainer" parent="ColorRect/物件栏" unique_id=479577316]
+layout_mode = 2
+follow_focus = true
+vertical_scroll_mode = 2
+
+[node name="MarginContainer" type="MarginContainer" parent="ColorRect/物件栏/ScrollContainer" unique_id=912322893]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+theme_override_constants/margin_left = 12
+theme_override_constants/margin_top = 7
+theme_override_constants/margin_right = 12
+theme_override_constants/margin_bottom = 7
+
+[node name="分栏" type="HBoxContainer" parent="ColorRect/物件栏/ScrollContainer/MarginContainer" unique_id=212430870]
+layout_mode = 2
+size_flags_vertical = 4
+theme_override_constants/separation = 14
+
+[node name="HBoxContainer" type="HBoxContainer" parent="ColorRect" unique_id=1718636475]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/separation = 0
+
+[node name="物件列表" type="PanelContainer" parent="ColorRect/HBoxContainer" unique_id=199506968]
+custom_minimum_size = Vector2(210, 0)
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="VBoxContainer" type="VBoxContainer" parent="ColorRect/HBoxContainer/物件列表" unique_id=1459155223]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="标题栏" type="HBoxContainer" parent="ColorRect/HBoxContainer/物件列表/VBoxContainer" unique_id=1618651090]
+layout_mode = 2
+
+[node name="标题" type="Label" parent="ColorRect/HBoxContainer/物件列表/VBoxContainer/标题栏" unique_id=1609672500]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "场景物件"
+
+[node name="数量" type="Label" parent="ColorRect/HBoxContainer/物件列表/VBoxContainer/标题栏" unique_id=131599587]
+layout_mode = 2
+text = "0"
+horizontal_alignment = 2
+vertical_alignment = 1
+
+[node name="列表" type="ItemList" parent="ColorRect/HBoxContainer/物件列表/VBoxContainer" unique_id=1842309286]
+layout_mode = 2
+size_flags_vertical = 3
+select_mode = 1
+allow_reselect = true
+
+[node name="提示" type="Label" parent="ColorRect/HBoxContainer/物件列表/VBoxContainer" unique_id=1348620982]
+layout_mode = 2
+text = "单击选中 · Ctrl 多选"
+horizontal_alignment = 1
+
+[node name="画布区" type="VBoxContainer" parent="ColorRect/HBoxContainer" unique_id=478842859]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+theme_override_constants/separation = 0
+
+[node name="舞台" type="Control" parent="ColorRect/HBoxContainer/画布区" unique_id=1745009879]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+script = ExtResource("4_stage")
+
+[node name="状态栏" type="PanelContainer" parent="ColorRect/HBoxContainer/画布区" unique_id=1638898182]
+custom_minimum_size = Vector2(0, 32)
+layout_mode = 2
+
+[node name="HBoxContainer" type="HBoxContainer" parent="ColorRect/HBoxContainer/画布区/状态栏" unique_id=1502870149]
+layout_mode = 2
+theme_override_constants/separation = 5
+
+[node name="缩小" type="Button" parent="ColorRect/HBoxContainer/画布区/状态栏/HBoxContainer" unique_id=36736165]
+custom_minimum_size = Vector2(28, 23)
+layout_mode = 2
+tooltip_text = "缩小"
+text = "−"
+
+[node name="缩放" type="Button" parent="ColorRect/HBoxContainer/画布区/状态栏/HBoxContainer" unique_id=1064627316]
+custom_minimum_size = Vector2(54, 23)
+layout_mode = 2
+tooltip_text = "恢复 100% 缩放"
+text = "100%"
+
+[node name="放大" type="Button" parent="ColorRect/HBoxContainer/画布区/状态栏/HBoxContainer" unique_id=1944599220]
+custom_minimum_size = Vector2(28, 23)
+layout_mode = 2
+tooltip_text = "放大"
+text = "+"
+
+[node name="适应" type="Button" parent="ColorRect/HBoxContainer/画布区/状态栏/HBoxContainer" unique_id=2126206201]
+custom_minimum_size = Vector2(54, 23)
+layout_mode = 2
+tooltip_text = "将完整关卡适应到窗口"
+text = "适应"
+
+[node name="分隔" type="VSeparator" parent="ColorRect/HBoxContainer/画布区/状态栏/HBoxContainer" unique_id=484842986]
+layout_mode = 2
+
+[node name="坐标" type="Label" parent="ColorRect/HBoxContainer/画布区/状态栏/HBoxContainer" unique_id=76036042]
+custom_minimum_size = Vector2(92, 0)
+layout_mode = 2
+text = "列 —  栏 —"
+vertical_alignment = 1
+
+[node name="工具提示" type="Label" parent="ColorRect/HBoxContainer/画布区/状态栏/HBoxContainer" unique_id=1662558558]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "选择物件以编辑属性"
+vertical_alignment = 1
+clip_text = true
+
+[node name="选中" type="Label" parent="ColorRect/HBoxContainer/画布区/状态栏/HBoxContainer" unique_id=967836755]
+layout_mode = 2
+text = "未选中"
+horizontal_alignment = 2
+vertical_alignment = 1
+
+[node name="检查器" type="PanelContainer" parent="ColorRect/HBoxContainer" unique_id=632266744]
+custom_minimum_size = Vector2(330, 0)
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="底部留白" type="ColorRect" parent="ColorRect"]
+custom_minimum_size = Vector2(0, 40)
+layout_mode = 2
+color = Color(0.062745, 0.086275, 0.105882, 1)
+mouse_filter = 2

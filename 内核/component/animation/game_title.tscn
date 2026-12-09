@@ -1,0 +1,1224 @@
+[gd_scene format=3 uid="uid://dlx6om2e73oap"]
+
+[ext_resource type="Texture2D" uid="uid://dlx7bchduu4xe" path="res://texture/title/title_word_1.png" id="2"]
+[ext_resource type="Texture2D" uid="uid://bj2vk14q583s3" path="res://texture/title/title_word_2.png" id="3"]
+[ext_resource type="Texture2D" uid="uid://dc8s6c32cd1te" path="res://texture/title/title_word_3.png" id="4"]
+[ext_resource type="Texture2D" uid="uid://d4hu3qh2sg1l" path="res://texture/title/title_word_4.png" id="5"]
+[ext_resource type="Texture2D" uid="uid://cixo7o5evpsgr" path="res://texture/title/title_word_b_1.png" id="6"]
+[ext_resource type="Texture2D" uid="uid://x3g1acyajfmu" path="res://texture/title/title_word_b_2.png" id="7"]
+[ext_resource type="Texture2D" uid="uid://bf4qkpx1al53y" path="res://texture/title/title_word_b_3.png" id="8"]
+[ext_resource type="Texture2D" uid="uid://py0o5xcp61qu" path="res://texture/title/title_word_b_4.png" id="9"]
+
+[sub_resource type="Animation" id="2"]
+resource_name = "Loop"
+length = 1.5
+loop_mode = 1
+step = 0.05
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("Title LT/SubViewport/Title/title_word_1:material:shader_parameter/t")
+tracks/0/interp = 1
+tracks/0/loop_wrap = false
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 0.85),
+"transitions": PackedFloat32Array(0.5, 1),
+"update": 0,
+"values": [0.4, 0.85]
+}
+tracks/1/type = "value"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath("Title LT/SubViewport/Title/title_word_2:material:shader_parameter/t")
+tracks/1/interp = 1
+tracks/1/loop_wrap = false
+tracks/1/keys = {
+"times": PackedFloat32Array(0, 0.05, 0.9),
+"transitions": PackedFloat32Array(0.5, 0.5, 1),
+"update": 0,
+"values": [0.35, 0.35, 0.7]
+}
+tracks/2/type = "value"
+tracks/2/imported = false
+tracks/2/enabled = true
+tracks/2/path = NodePath("Title LT/SubViewport/Title/title_word_3:material:shader_parameter/t")
+tracks/2/interp = 1
+tracks/2/loop_wrap = false
+tracks/2/keys = {
+"times": PackedFloat32Array(0, 0.1, 0.95),
+"transitions": PackedFloat32Array(0.5, 0.5, 1),
+"update": 0,
+"values": [0.3, 0.3, 0.65]
+}
+tracks/3/type = "value"
+tracks/3/imported = false
+tracks/3/enabled = true
+tracks/3/path = NodePath("Title LT/SubViewport/Title/title_word_4:material:shader_parameter/t")
+tracks/3/interp = 1
+tracks/3/loop_wrap = false
+tracks/3/keys = {
+"times": PackedFloat32Array(0, 0.15, 1),
+"transitions": PackedFloat32Array(0.5, 0.5, 1),
+"update": 0,
+"values": [0.25, 0.25, 0.6]
+}
+tracks/4/type = "value"
+tracks/4/imported = false
+tracks/4/enabled = true
+tracks/4/path = NodePath("Title LT/SubViewport/Title/title_word_1:material:shader_parameter/s")
+tracks/4/interp = 1
+tracks/4/loop_wrap = true
+tracks/4/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [1.0]
+}
+tracks/5/type = "value"
+tracks/5/imported = false
+tracks/5/enabled = true
+tracks/5/path = NodePath("Title LT/SubViewport/Title/title_word_2:material:shader_parameter/s")
+tracks/5/interp = 1
+tracks/5/loop_wrap = true
+tracks/5/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [1.0]
+}
+tracks/6/type = "value"
+tracks/6/imported = false
+tracks/6/enabled = true
+tracks/6/path = NodePath("Title LT/SubViewport/Title/title_word_3:material:shader_parameter/s")
+tracks/6/interp = 1
+tracks/6/loop_wrap = true
+tracks/6/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [1.0]
+}
+tracks/7/type = "value"
+tracks/7/imported = false
+tracks/7/enabled = true
+tracks/7/path = NodePath("Title LT/SubViewport/Title/title_word_4:material:shader_parameter/s")
+tracks/7/interp = 1
+tracks/7/loop_wrap = true
+tracks/7/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [1.0]
+}
+tracks/8/type = "value"
+tracks/8/imported = false
+tracks/8/enabled = true
+tracks/8/path = NodePath("Title LT/SubViewport/Title/title_word_b_1:material:shader_parameter/t")
+tracks/8/interp = 1
+tracks/8/loop_wrap = false
+tracks/8/keys = {
+"times": PackedFloat32Array(0, 0.85),
+"transitions": PackedFloat32Array(0.5, 1),
+"update": 0,
+"values": [0.4, 0.85]
+}
+tracks/9/type = "value"
+tracks/9/imported = false
+tracks/9/enabled = true
+tracks/9/path = NodePath("Title LT/SubViewport/Title/title_word_b_2:material:shader_parameter/t")
+tracks/9/interp = 1
+tracks/9/loop_wrap = false
+tracks/9/keys = {
+"times": PackedFloat32Array(0, 0.05, 0.9),
+"transitions": PackedFloat32Array(0.5, 0.5, 1),
+"update": 0,
+"values": [0.35, 0.35, 0.7]
+}
+tracks/10/type = "value"
+tracks/10/imported = false
+tracks/10/enabled = true
+tracks/10/path = NodePath("Title LT/SubViewport/Title/title_word_b_3:material:shader_parameter/t")
+tracks/10/interp = 1
+tracks/10/loop_wrap = false
+tracks/10/keys = {
+"times": PackedFloat32Array(0, 0.1, 0.95),
+"transitions": PackedFloat32Array(0.5, 0.5, 1),
+"update": 0,
+"values": [0.3, 0.3, 0.65]
+}
+tracks/11/type = "value"
+tracks/11/imported = false
+tracks/11/enabled = true
+tracks/11/path = NodePath("Title LT/SubViewport/Title/title_word_b_4:material:shader_parameter/t")
+tracks/11/interp = 1
+tracks/11/loop_wrap = false
+tracks/11/keys = {
+"times": PackedFloat32Array(0, 0.15, 1),
+"transitions": PackedFloat32Array(0.5, 0.5, 1),
+"update": 0,
+"values": [0.25, 0.25, 0.6]
+}
+tracks/12/type = "value"
+tracks/12/imported = false
+tracks/12/enabled = true
+tracks/12/path = NodePath("Title LT/SubViewport/Title/title_word_b_1:material:shader_parameter/s")
+tracks/12/interp = 1
+tracks/12/loop_wrap = true
+tracks/12/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [1.0]
+}
+tracks/13/type = "value"
+tracks/13/imported = false
+tracks/13/enabled = true
+tracks/13/path = NodePath("Title LT/SubViewport/Title/title_word_b_2:material:shader_parameter/s")
+tracks/13/interp = 1
+tracks/13/loop_wrap = true
+tracks/13/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [1.0]
+}
+tracks/14/type = "value"
+tracks/14/imported = false
+tracks/14/enabled = true
+tracks/14/path = NodePath("Title LT/SubViewport/Title/title_word_b_3:material:shader_parameter/s")
+tracks/14/interp = 1
+tracks/14/loop_wrap = true
+tracks/14/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [1.0]
+}
+tracks/15/type = "value"
+tracks/15/imported = false
+tracks/15/enabled = true
+tracks/15/path = NodePath("Title LT/SubViewport/Title/title_word_b_4:material:shader_parameter/s")
+tracks/15/interp = 1
+tracks/15/loop_wrap = true
+tracks/15/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [1.0]
+}
+tracks/16/type = "value"
+tracks/16/imported = false
+tracks/16/enabled = true
+tracks/16/path = NodePath("Slash:material:shader_parameter/start")
+tracks/16/interp = 1
+tracks/16/loop_wrap = true
+tracks/16/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [1.0]
+}
+tracks/17/type = "value"
+tracks/17/imported = false
+tracks/17/enabled = true
+tracks/17/path = NodePath("Slash:material:shader_parameter/end")
+tracks/17/interp = 1
+tracks/17/loop_wrap = true
+tracks/17/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [1.0]
+}
+tracks/18/type = "value"
+tracks/18/imported = false
+tracks/18/enabled = true
+tracks/18/path = NodePath("白遮:visible")
+tracks/18/interp = 1
+tracks/18/loop_wrap = true
+tracks/18/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [false]
+}
+tracks/19/type = "value"
+tracks/19/imported = false
+tracks/19/enabled = true
+tracks/19/path = NodePath("白遮:modulate:a")
+tracks/19/interp = 1
+tracks/19/loop_wrap = true
+tracks/19/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/20/type = "value"
+tracks/20/imported = false
+tracks/20/enabled = true
+tracks/20/path = NodePath("Title LT:position")
+tracks/20/interp = 1
+tracks/20/loop_wrap = true
+tracks/20/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Vector2(-40, -40)]
+}
+tracks/21/type = "value"
+tracks/21/imported = false
+tracks/21/enabled = true
+tracks/21/path = NodePath("Title LT:modulate")
+tracks/21/interp = 1
+tracks/21/loop_wrap = true
+tracks/21/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Color(1, 1, 1, 1)]
+}
+tracks/22/type = "value"
+tracks/22/imported = false
+tracks/22/enabled = true
+tracks/22/path = NodePath("Title RB:position")
+tracks/22/interp = 1
+tracks/22/loop_wrap = true
+tracks/22/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Vector2(20, 20)]
+}
+tracks/23/type = "value"
+tracks/23/imported = false
+tracks/23/enabled = true
+tracks/23/path = NodePath("Title RB:modulate")
+tracks/23/interp = 1
+tracks/23/loop_wrap = true
+tracks/23/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Color(1, 1, 1, 1)]
+}
+
+[sub_resource type="Animation" id="3"]
+length = 0.001
+step = 0.05
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("Title LT/SubViewport/Title/title_word_1:material:shader_parameter/s")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [1.0]
+}
+tracks/1/type = "value"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath("Title LT/SubViewport/Title/title_word_1:material:shader_parameter/t")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/2/type = "value"
+tracks/2/imported = false
+tracks/2/enabled = true
+tracks/2/path = NodePath("Title LT/SubViewport/Title/title_word_2:material:shader_parameter/s")
+tracks/2/interp = 1
+tracks/2/loop_wrap = true
+tracks/2/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [1.0]
+}
+tracks/3/type = "value"
+tracks/3/imported = false
+tracks/3/enabled = true
+tracks/3/path = NodePath("Title LT/SubViewport/Title/title_word_2:material:shader_parameter/t")
+tracks/3/interp = 1
+tracks/3/loop_wrap = true
+tracks/3/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/4/type = "value"
+tracks/4/imported = false
+tracks/4/enabled = true
+tracks/4/path = NodePath("Title LT/SubViewport/Title/title_word_3:material:shader_parameter/s")
+tracks/4/interp = 1
+tracks/4/loop_wrap = true
+tracks/4/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [1.0]
+}
+tracks/5/type = "value"
+tracks/5/imported = false
+tracks/5/enabled = true
+tracks/5/path = NodePath("Title LT/SubViewport/Title/title_word_3:material:shader_parameter/t")
+tracks/5/interp = 1
+tracks/5/loop_wrap = true
+tracks/5/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/6/type = "value"
+tracks/6/imported = false
+tracks/6/enabled = true
+tracks/6/path = NodePath("Title LT/SubViewport/Title/title_word_4:material:shader_parameter/s")
+tracks/6/interp = 1
+tracks/6/loop_wrap = true
+tracks/6/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [1.0]
+}
+tracks/7/type = "value"
+tracks/7/imported = false
+tracks/7/enabled = true
+tracks/7/path = NodePath("Title LT/SubViewport/Title/title_word_4:material:shader_parameter/t")
+tracks/7/interp = 1
+tracks/7/loop_wrap = true
+tracks/7/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/8/type = "value"
+tracks/8/imported = false
+tracks/8/enabled = true
+tracks/8/path = NodePath("Title LT/SubViewport/Title/title_word_b_1:material:shader_parameter/s")
+tracks/8/interp = 1
+tracks/8/loop_wrap = true
+tracks/8/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/9/type = "value"
+tracks/9/imported = false
+tracks/9/enabled = true
+tracks/9/path = NodePath("Title LT/SubViewport/Title/title_word_b_1:material:shader_parameter/t")
+tracks/9/interp = 1
+tracks/9/loop_wrap = true
+tracks/9/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/10/type = "value"
+tracks/10/imported = false
+tracks/10/enabled = true
+tracks/10/path = NodePath("Title LT/SubViewport/Title/title_word_b_2:material:shader_parameter/s")
+tracks/10/interp = 1
+tracks/10/loop_wrap = true
+tracks/10/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/11/type = "value"
+tracks/11/imported = false
+tracks/11/enabled = true
+tracks/11/path = NodePath("Title LT/SubViewport/Title/title_word_b_2:material:shader_parameter/t")
+tracks/11/interp = 1
+tracks/11/loop_wrap = true
+tracks/11/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/12/type = "value"
+tracks/12/imported = false
+tracks/12/enabled = true
+tracks/12/path = NodePath("Title LT/SubViewport/Title/title_word_b_3:material:shader_parameter/s")
+tracks/12/interp = 1
+tracks/12/loop_wrap = true
+tracks/12/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/13/type = "value"
+tracks/13/imported = false
+tracks/13/enabled = true
+tracks/13/path = NodePath("Title LT/SubViewport/Title/title_word_b_3:material:shader_parameter/t")
+tracks/13/interp = 1
+tracks/13/loop_wrap = true
+tracks/13/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/14/type = "value"
+tracks/14/imported = false
+tracks/14/enabled = true
+tracks/14/path = NodePath("Title LT/SubViewport/Title/title_word_b_4:material:shader_parameter/s")
+tracks/14/interp = 1
+tracks/14/loop_wrap = true
+tracks/14/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/15/type = "value"
+tracks/15/imported = false
+tracks/15/enabled = true
+tracks/15/path = NodePath("Title LT/SubViewport/Title/title_word_b_4:material:shader_parameter/t")
+tracks/15/interp = 1
+tracks/15/loop_wrap = true
+tracks/15/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/16/type = "value"
+tracks/16/imported = false
+tracks/16/enabled = true
+tracks/16/path = NodePath("Slash:material:shader_parameter/start")
+tracks/16/interp = 1
+tracks/16/loop_wrap = true
+tracks/16/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [1.0]
+}
+tracks/17/type = "value"
+tracks/17/imported = false
+tracks/17/enabled = true
+tracks/17/path = NodePath("Slash:material:shader_parameter/end")
+tracks/17/interp = 1
+tracks/17/loop_wrap = true
+tracks/17/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [1.0]
+}
+tracks/18/type = "value"
+tracks/18/imported = false
+tracks/18/enabled = true
+tracks/18/path = NodePath("白遮:visible")
+tracks/18/interp = 1
+tracks/18/loop_wrap = true
+tracks/18/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [false]
+}
+tracks/19/type = "value"
+tracks/19/imported = false
+tracks/19/enabled = true
+tracks/19/path = NodePath("白遮:modulate:a")
+tracks/19/interp = 1
+tracks/19/loop_wrap = true
+tracks/19/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [1.0]
+}
+tracks/20/type = "value"
+tracks/20/imported = false
+tracks/20/enabled = true
+tracks/20/path = NodePath("Title LT:position")
+tracks/20/interp = 1
+tracks/20/loop_wrap = true
+tracks/20/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Vector2(0, 0)]
+}
+tracks/21/type = "value"
+tracks/21/imported = false
+tracks/21/enabled = true
+tracks/21/path = NodePath("Title RB:position")
+tracks/21/interp = 1
+tracks/21/loop_wrap = true
+tracks/21/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Vector2(0, 0)]
+}
+tracks/22/type = "value"
+tracks/22/imported = false
+tracks/22/enabled = true
+tracks/22/path = NodePath("Title RB:modulate")
+tracks/22/interp = 1
+tracks/22/loop_wrap = true
+tracks/22/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Color(0, 0, 0, 1)]
+}
+tracks/23/type = "value"
+tracks/23/imported = false
+tracks/23/enabled = true
+tracks/23/path = NodePath("Title LT:modulate")
+tracks/23/interp = 1
+tracks/23/loop_wrap = true
+tracks/23/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Color(0, 0, 0, 1)]
+}
+tracks/24/type = "value"
+tracks/24/imported = false
+tracks/24/enabled = true
+tracks/24/path = NodePath(".:position")
+tracks/24/interp = 1
+tracks/24/loop_wrap = true
+tracks/24/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Vector2(0, 0)]
+}
+
+[sub_resource type="Animation" id="4"]
+resource_name = "Start"
+length = 7.0
+step = 0.05
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("Title LT/SubViewport/Title/title_word_1:material:shader_parameter/s")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [1.0]
+}
+tracks/1/type = "value"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath("Title LT/SubViewport/Title/title_word_1:material:shader_parameter/t")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"times": PackedFloat32Array(0, 5, 5.8),
+"transitions": PackedFloat32Array(1, 0.5, 0.5),
+"update": 0,
+"values": [0.0, 0.4, 0.85]
+}
+tracks/2/type = "value"
+tracks/2/imported = false
+tracks/2/enabled = true
+tracks/2/path = NodePath("Title LT/SubViewport/Title/title_word_2:material:shader_parameter/s")
+tracks/2/interp = 1
+tracks/2/loop_wrap = true
+tracks/2/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [1.0]
+}
+tracks/3/type = "value"
+tracks/3/imported = false
+tracks/3/enabled = true
+tracks/3/path = NodePath("Title LT/SubViewport/Title/title_word_2:material:shader_parameter/t")
+tracks/3/interp = 1
+tracks/3/loop_wrap = true
+tracks/3/keys = {
+"times": PackedFloat32Array(0, 5.05, 5.85),
+"transitions": PackedFloat32Array(1, 0.5, 0.5),
+"update": 0,
+"values": [0.0, 0.35, 0.7]
+}
+tracks/4/type = "value"
+tracks/4/imported = false
+tracks/4/enabled = true
+tracks/4/path = NodePath("Title LT/SubViewport/Title/title_word_3:material:shader_parameter/s")
+tracks/4/interp = 1
+tracks/4/loop_wrap = true
+tracks/4/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [1.0]
+}
+tracks/5/type = "value"
+tracks/5/imported = false
+tracks/5/enabled = true
+tracks/5/path = NodePath("Title LT/SubViewport/Title/title_word_3:material:shader_parameter/t")
+tracks/5/interp = 1
+tracks/5/loop_wrap = true
+tracks/5/keys = {
+"times": PackedFloat32Array(0, 5.1, 5.9),
+"transitions": PackedFloat32Array(1, 0.5, 0.5),
+"update": 0,
+"values": [0.0, 0.3, 0.65]
+}
+tracks/6/type = "value"
+tracks/6/imported = false
+tracks/6/enabled = true
+tracks/6/path = NodePath("Title LT/SubViewport/Title/title_word_4:material:shader_parameter/s")
+tracks/6/interp = 1
+tracks/6/loop_wrap = true
+tracks/6/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [1.0]
+}
+tracks/7/type = "value"
+tracks/7/imported = false
+tracks/7/enabled = true
+tracks/7/path = NodePath("Title LT/SubViewport/Title/title_word_4:material:shader_parameter/t")
+tracks/7/interp = 1
+tracks/7/loop_wrap = true
+tracks/7/keys = {
+"times": PackedFloat32Array(0, 5.15, 5.95),
+"transitions": PackedFloat32Array(1, 0.5, 0.5),
+"update": 0,
+"values": [0.0, 0.25, 0.6]
+}
+tracks/8/type = "value"
+tracks/8/imported = false
+tracks/8/enabled = true
+tracks/8/path = NodePath("Title LT/SubViewport/Title/title_word_b_1:material:shader_parameter/s")
+tracks/8/interp = 1
+tracks/8/loop_wrap = true
+tracks/8/keys = {
+"times": PackedFloat32Array(0, 5, 5.85),
+"transitions": PackedFloat32Array(1, 1, 1),
+"update": 0,
+"values": [0.0, 0.4, 0.85]
+}
+tracks/9/type = "value"
+tracks/9/imported = false
+tracks/9/enabled = true
+tracks/9/path = NodePath("Title LT/SubViewport/Title/title_word_b_1:material:shader_parameter/t")
+tracks/9/interp = 1
+tracks/9/loop_wrap = true
+tracks/9/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/10/type = "value"
+tracks/10/imported = false
+tracks/10/enabled = true
+tracks/10/path = NodePath("Title LT/SubViewport/Title/title_word_b_2:material:shader_parameter/s")
+tracks/10/interp = 1
+tracks/10/loop_wrap = true
+tracks/10/keys = {
+"times": PackedFloat32Array(0, 5.05, 5.9),
+"transitions": PackedFloat32Array(1, 1, 1),
+"update": 0,
+"values": [0.0, 0.35, 0.7]
+}
+tracks/11/type = "value"
+tracks/11/imported = false
+tracks/11/enabled = true
+tracks/11/path = NodePath("Title LT/SubViewport/Title/title_word_b_2:material:shader_parameter/t")
+tracks/11/interp = 1
+tracks/11/loop_wrap = true
+tracks/11/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/12/type = "value"
+tracks/12/imported = false
+tracks/12/enabled = true
+tracks/12/path = NodePath("Title LT/SubViewport/Title/title_word_b_3:material:shader_parameter/s")
+tracks/12/interp = 1
+tracks/12/loop_wrap = true
+tracks/12/keys = {
+"times": PackedFloat32Array(0, 5.1, 5.95),
+"transitions": PackedFloat32Array(1, 1, 1),
+"update": 0,
+"values": [0.0, 0.3, 0.65]
+}
+tracks/13/type = "value"
+tracks/13/imported = false
+tracks/13/enabled = true
+tracks/13/path = NodePath("Title LT/SubViewport/Title/title_word_b_3:material:shader_parameter/t")
+tracks/13/interp = 1
+tracks/13/loop_wrap = true
+tracks/13/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/14/type = "value"
+tracks/14/imported = false
+tracks/14/enabled = true
+tracks/14/path = NodePath("Title LT/SubViewport/Title/title_word_b_4:material:shader_parameter/s")
+tracks/14/interp = 1
+tracks/14/loop_wrap = true
+tracks/14/keys = {
+"times": PackedFloat32Array(0, 5.15, 6),
+"transitions": PackedFloat32Array(1, 1, 1),
+"update": 0,
+"values": [0.0, 0.25, 0.6]
+}
+tracks/15/type = "value"
+tracks/15/imported = false
+tracks/15/enabled = true
+tracks/15/path = NodePath("Title LT/SubViewport/Title/title_word_b_4:material:shader_parameter/t")
+tracks/15/interp = 1
+tracks/15/loop_wrap = true
+tracks/15/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/16/type = "value"
+tracks/16/imported = false
+tracks/16/enabled = true
+tracks/16/path = NodePath("Slash:material:shader_parameter/start")
+tracks/16/interp = 1
+tracks/16/loop_wrap = true
+tracks/16/keys = {
+"times": PackedFloat32Array(0, 2.5, 3.5),
+"transitions": PackedFloat32Array(0.5, 0.25, 1),
+"update": 0,
+"values": [1.0, 1.0, 0.0]
+}
+tracks/17/type = "value"
+tracks/17/imported = false
+tracks/17/enabled = true
+tracks/17/path = NodePath("Slash:material:shader_parameter/end")
+tracks/17/interp = 1
+tracks/17/loop_wrap = true
+tracks/17/keys = {
+"times": PackedFloat32Array(0, 2, 3),
+"transitions": PackedFloat32Array(0.3, 0.25, 1),
+"update": 0,
+"values": [1.0, 1.0, 0.15]
+}
+tracks/18/type = "value"
+tracks/18/imported = false
+tracks/18/enabled = true
+tracks/18/path = NodePath("白遮:visible")
+tracks/18/interp = 1
+tracks/18/loop_wrap = true
+tracks/18/keys = {
+"times": PackedFloat32Array(0, 4),
+"transitions": PackedFloat32Array(1, 1),
+"update": 1,
+"values": [false, true]
+}
+tracks/19/type = "value"
+tracks/19/imported = false
+tracks/19/enabled = true
+tracks/19/path = NodePath("白遮:modulate:a")
+tracks/19/interp = 1
+tracks/19/loop_wrap = true
+tracks/19/keys = {
+"times": PackedFloat32Array(0, 4, 5),
+"transitions": PackedFloat32Array(1, 1, 1),
+"update": 0,
+"values": [1.0, 1.0, 0.0]
+}
+tracks/20/type = "value"
+tracks/20/imported = false
+tracks/20/enabled = true
+tracks/20/path = NodePath("Title LT:position")
+tracks/20/interp = 1
+tracks/20/loop_wrap = true
+tracks/20/keys = {
+"times": PackedFloat32Array(0, 4, 5),
+"transitions": PackedFloat32Array(1, 0.3, 1),
+"update": 0,
+"values": [Vector2(0, 0), Vector2(0, 0), Vector2(-40, -40)]
+}
+tracks/21/type = "value"
+tracks/21/imported = false
+tracks/21/enabled = true
+tracks/21/path = NodePath("Title RB:position")
+tracks/21/interp = 1
+tracks/21/loop_wrap = true
+tracks/21/keys = {
+"times": PackedFloat32Array(0, 4, 5),
+"transitions": PackedFloat32Array(1, 0.3, 1),
+"update": 0,
+"values": [Vector2(0, 0), Vector2(0, 0), Vector2(20, 20)]
+}
+tracks/22/type = "value"
+tracks/22/imported = false
+tracks/22/enabled = true
+tracks/22/path = NodePath("Title LT:modulate")
+tracks/22/interp = 1
+tracks/22/loop_wrap = true
+tracks/22/keys = {
+"times": PackedFloat32Array(0, 2),
+"transitions": PackedFloat32Array(1, 1),
+"update": 0,
+"values": [Color(0, 0, 0, 1), Color(1, 1, 1, 1)]
+}
+tracks/23/type = "value"
+tracks/23/imported = false
+tracks/23/enabled = true
+tracks/23/path = NodePath("Title RB:modulate")
+tracks/23/interp = 1
+tracks/23/loop_wrap = true
+tracks/23/keys = {
+"times": PackedFloat32Array(0, 2),
+"transitions": PackedFloat32Array(1, 1),
+"update": 0,
+"values": [Color(0, 0, 0, 1), Color(1, 1, 1, 1)]
+}
+tracks/24/type = "method"
+tracks/24/imported = false
+tracks/24/enabled = true
+tracks/24/path = NodePath(".")
+tracks/24/interp = 1
+tracks/24/loop_wrap = true
+tracks/24/keys = {
+"times": PackedFloat32Array(6),
+"transitions": PackedFloat32Array(1),
+"values": [{
+"args": [],
+"method": &"standby"
+}]
+}
+
+[sub_resource type="AnimationLibrary" id="AnimationLibrary_cxvdv"]
+_data = {
+&"Loop": SubResource("2"),
+&"Setup": SubResource("3"),
+&"Start": SubResource("4")
+}
+
+[sub_resource type="Shader" id="5"]
+code = "shader_type canvas_item;
+
+const vec2 size = vec2(96.,54.);
+
+varying flat vec4 modulate;
+void vertex() {
+	modulate = COLOR;
+}
+
+void fragment() {
+	vec2 uv = UV;
+	uv.y = 1.-uv.y;
+	uv *= size;
+	vec2 id = floor(uv);
+	
+	COLOR.rgb = vec3(1.);
+	COLOR.a = texture(TEXTURE,UV).r;
+	COLOR.a *= step(id.x-id.y*2.75, -17.);
+	COLOR *= modulate;
+}"
+
+[sub_resource type="ShaderMaterial" id="6"]
+shader = SubResource("5")
+
+[sub_resource type="Shader" id="7"]
+code = "shader_type canvas_item;
+
+uniform float s :hint_range(0, 1) = 0;
+uniform float t :hint_range(0, 1) = 0;
+const vec2 size = vec2(96., 54.);
+
+void fragment() {
+	vec2 uv = UV;
+	uv *= size;
+	vec2 id = floor(uv);
+	
+	float c = smoothstep((1.-t)*(size.x+2.*size.y), (1.-t)*(size.x+2.*size.y)+5., id.x+5.*t*id.y);
+	c *= smoothstep((1.-t)*(size.x+2.*size.y)+25., (1.-t)*(size.x+2.*size.y)+5., id.x+4.5*t*id.y);
+	float start = smoothstep((1.-s)*(size.x+2.*size.y), (1.-s)*(size.x+2.*size.y)+5., id.x+5.*s*id.y);
+	
+	COLOR = texture(TEXTURE, UV);
+	COLOR.a -= c;
+	COLOR.a *= start;
+	COLOR.a = clamp(COLOR.a, 0., 1.);
+}"
+
+[sub_resource type="ShaderMaterial" id="8"]
+shader = SubResource("7")
+shader_parameter/s = 1.0
+shader_parameter/t = 0.0
+
+[sub_resource type="ShaderMaterial" id="9"]
+shader = SubResource("7")
+shader_parameter/s = 1.0
+shader_parameter/t = 0.0
+
+[sub_resource type="ShaderMaterial" id="10"]
+shader = SubResource("7")
+shader_parameter/s = 1.0
+shader_parameter/t = 0.0
+
+[sub_resource type="ShaderMaterial" id="11"]
+shader = SubResource("7")
+shader_parameter/s = 1.0
+shader_parameter/t = 0.0
+
+[sub_resource type="ShaderMaterial" id="12"]
+shader = SubResource("7")
+shader_parameter/s = 0.0
+shader_parameter/t = 0.0
+
+[sub_resource type="ShaderMaterial" id="13"]
+shader = SubResource("7")
+shader_parameter/s = 0.0
+shader_parameter/t = 0.0
+
+[sub_resource type="ShaderMaterial" id="14"]
+shader = SubResource("7")
+shader_parameter/s = 0.0
+shader_parameter/t = 0.0
+
+[sub_resource type="ShaderMaterial" id="15"]
+shader = SubResource("7")
+shader_parameter/s = 0.0
+shader_parameter/t = 0.0
+
+[sub_resource type="Shader" id="16"]
+code = "shader_type canvas_item;
+
+const vec2 size = vec2(96.,54.);
+
+varying flat vec4 modulate;
+void vertex() {
+	modulate = COLOR;
+}
+
+void fragment() {
+	vec2 uv = UV;
+	uv.y = 1.-uv.y;
+	uv *= size;
+	vec2 id = floor(uv);
+	
+	COLOR.rgb = vec3(1.);
+	COLOR.a = texture(TEXTURE,UV).r;
+	COLOR.a *= 1.-step(id.x-id.y*2.75, -20.5);
+	COLOR *= modulate;
+}"
+
+[sub_resource type="ShaderMaterial" id="17"]
+shader = SubResource("16")
+
+[sub_resource type="Shader" id="18"]
+code = "shader_type canvas_item;
+
+uniform float start :hint_range(0,1) = 0;
+uniform float end :hint_range(0,1) = 0;
+
+const vec2 size = vec2(96.,54.);
+
+void fragment() {
+	vec2 uv = UV;
+	uv.y = 1.-uv.y;
+	uv *= size;
+	vec2 id = floor(uv);
+	vec2 uv_by_id = id/size;
+	
+	float s = clamp(.18,.93,start);
+	float e = clamp(.18,.93,end);
+	
+	COLOR.a = 1.-step(id.x-id.y*2.75, -23.);
+	COLOR.a *= step(id.x-id.y*2.75, -19.);
+	COLOR.a *= step(uv_by_id.x, s);
+	COLOR.a *= step(e, uv_by_id.x);
+}"
+
+[sub_resource type="ShaderMaterial" id="19"]
+shader = SubResource("18")
+shader_parameter/start = 1.0
+shader_parameter/end = 1.0
+
+[node name="Title" type="Node2D" unique_id=781171291]
+
+[node name="AnimationPlayer" type="AnimationPlayer" parent="." unique_id=840906598]
+libraries/ = SubResource("AnimationLibrary_cxvdv")
+autoplay = &"Setup"
+
+[node name="Title LT" type="SubViewportContainer" parent="." unique_id=1073188123]
+modulate = Color(0, 0, 0, 1)
+material = SubResource("6")
+offset_right = 1920.0
+offset_bottom = 1080.0
+
+[node name="SubViewport" type="SubViewport" parent="Title LT" unique_id=1930938933]
+transparent_bg = true
+handle_input_locally = false
+gui_disable_input = true
+size = Vector2i(1920, 1080)
+render_target_update_mode = 4
+
+[node name="BG" type="ColorRect" parent="Title LT/SubViewport" unique_id=115918972]
+offset_right = 1920.0
+offset_bottom = 1080.0
+color = Color(0, 0, 0, 1)
+
+[node name="Title" type="Node2D" parent="Title LT/SubViewport" unique_id=576446074]
+
+[node name="title_word_1" type="Sprite2D" parent="Title LT/SubViewport/Title" unique_id=1498931081]
+texture_filter = 1
+material = SubResource("8")
+position = Vector2(960, 540)
+scale = Vector2(20, 20)
+texture = ExtResource("2")
+
+[node name="title_word_2" type="Sprite2D" parent="Title LT/SubViewport/Title" unique_id=1385481155]
+texture_filter = 1
+material = SubResource("9")
+position = Vector2(960, 540)
+scale = Vector2(20, 20)
+texture = ExtResource("3")
+
+[node name="title_word_3" type="Sprite2D" parent="Title LT/SubViewport/Title" unique_id=727530510]
+texture_filter = 1
+material = SubResource("10")
+position = Vector2(960, 540)
+scale = Vector2(20, 20)
+texture = ExtResource("4")
+
+[node name="title_word_4" type="Sprite2D" parent="Title LT/SubViewport/Title" unique_id=1615898707]
+texture_filter = 1
+material = SubResource("11")
+position = Vector2(960, 540)
+scale = Vector2(20, 20)
+texture = ExtResource("5")
+
+[node name="title_word_b_1" type="Sprite2D" parent="Title LT/SubViewport/Title" unique_id=2100463125]
+texture_filter = 1
+material = SubResource("12")
+position = Vector2(960, 540)
+texture = ExtResource("6")
+
+[node name="title_word_b_2" type="Sprite2D" parent="Title LT/SubViewport/Title" unique_id=18260901]
+texture_filter = 1
+material = SubResource("13")
+position = Vector2(960, 540)
+texture = ExtResource("7")
+
+[node name="title_word_b_3" type="Sprite2D" parent="Title LT/SubViewport/Title" unique_id=853524630]
+texture_filter = 1
+material = SubResource("14")
+position = Vector2(960, 540)
+texture = ExtResource("8")
+
+[node name="title_word_b_4" type="Sprite2D" parent="Title LT/SubViewport/Title" unique_id=1346614397]
+texture_filter = 1
+material = SubResource("15")
+position = Vector2(960, 540)
+texture = ExtResource("9")
+
+[node name="Title RB" type="SubViewportContainer" parent="." unique_id=1392200200]
+modulate = Color(0, 0, 0, 1)
+material = SubResource("17")
+offset_right = 1920.0
+offset_bottom = 1080.0
+
+[node name="SubViewport" type="SubViewport" parent="Title RB" unique_id=1241701926]
+transparent_bg = true
+handle_input_locally = false
+gui_disable_input = true
+size = Vector2i(1920, 1080)
+render_target_update_mode = 4
+
+[node name="BG" type="ColorRect" parent="Title RB/SubViewport" unique_id=57394]
+offset_right = 1920.0
+offset_bottom = 1080.0
+color = Color(0, 0, 0, 1)
+
+[node name="Title" type="Node2D" parent="Title RB/SubViewport" unique_id=2146910850]
+
+[node name="title_word_1" type="Sprite2D" parent="Title RB/SubViewport/Title" unique_id=663141211]
+texture_filter = 1
+material = SubResource("8")
+position = Vector2(960, 540)
+scale = Vector2(20, 20)
+texture = ExtResource("2")
+
+[node name="title_word_2" type="Sprite2D" parent="Title RB/SubViewport/Title" unique_id=187146214]
+texture_filter = 1
+material = SubResource("9")
+position = Vector2(960, 540)
+scale = Vector2(20, 20)
+texture = ExtResource("3")
+
+[node name="title_word_3" type="Sprite2D" parent="Title RB/SubViewport/Title" unique_id=216509099]
+texture_filter = 1
+material = SubResource("10")
+position = Vector2(960, 540)
+scale = Vector2(20, 20)
+texture = ExtResource("4")
+
+[node name="title_word_4" type="Sprite2D" parent="Title RB/SubViewport/Title" unique_id=1706731665]
+texture_filter = 1
+material = SubResource("11")
+position = Vector2(960, 540)
+scale = Vector2(20, 20)
+texture = ExtResource("5")
+
+[node name="title_word_b_1" type="Sprite2D" parent="Title RB/SubViewport/Title" unique_id=885615474]
+texture_filter = 1
+material = SubResource("12")
+position = Vector2(960, 540)
+texture = ExtResource("6")
+
+[node name="title_word_b_2" type="Sprite2D" parent="Title RB/SubViewport/Title" unique_id=1695450794]
+texture_filter = 1
+material = SubResource("13")
+position = Vector2(960, 540)
+texture = ExtResource("7")
+
+[node name="title_word_b_3" type="Sprite2D" parent="Title RB/SubViewport/Title" unique_id=329125243]
+texture_filter = 1
+material = SubResource("14")
+position = Vector2(960, 540)
+texture = ExtResource("8")
+
+[node name="title_word_b_4" type="Sprite2D" parent="Title RB/SubViewport/Title" unique_id=2079466911]
+texture_filter = 1
+material = SubResource("15")
+position = Vector2(960, 540)
+texture = ExtResource("9")
+
+[node name="Slash" type="ColorRect" parent="." unique_id=751985665]
+material = SubResource("19")
+offset_right = 1920.0
+offset_bottom = 1080.0
+color = Color(1, 1, 0, 1)
+
+[node name="白遮" type="ColorRect" parent="." unique_id=960938988]
+visible = false
+offset_right = 1920.0
+offset_bottom = 1080.0

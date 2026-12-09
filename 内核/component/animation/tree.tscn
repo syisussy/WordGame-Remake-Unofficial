@@ -1,0 +1,165 @@
+[gd_scene format=3 uid="uid://bkontxi5s66xx"]
+
+[ext_resource type="Texture2D" uid="uid://ciyvdkd54vigb" path="res://texture/animation/tree/tree.png" id="1_ho0j7"]
+[ext_resource type="Shader" uid="uid://cucvwfhh02r2m" path="res://shaders/deblack.gdshader" id="1_ql0ek"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_crhka"]
+shader = ExtResource("1_ql0ek")
+shader_parameter/black_point = 0.0
+shader_parameter/white_point = 1.0
+shader_parameter/use_max_channel = true
+shader_parameter/fix_dark_edges = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_ql0ek"]
+atlas = ExtResource("1_ho0j7")
+region = Rect2(0, 0, 60, 60)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_crhka"]
+atlas = ExtResource("1_ho0j7")
+region = Rect2(60, 0, 60, 60)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_fg562"]
+atlas = ExtResource("1_ho0j7")
+region = Rect2(120, 0, 60, 60)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_7wlhj"]
+atlas = ExtResource("1_ho0j7")
+region = Rect2(180, 0, 60, 60)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_p41q6"]
+atlas = ExtResource("1_ho0j7")
+region = Rect2(240, 0, 60, 60)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_j1x81"]
+atlas = ExtResource("1_ho0j7")
+region = Rect2(300, 0, 60, 60)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_rqyw1"]
+atlas = ExtResource("1_ho0j7")
+region = Rect2(360, 0, 60, 60)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_eeq2r"]
+atlas = ExtResource("1_ho0j7")
+region = Rect2(420, 0, 60, 60)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_a4bes"]
+atlas = ExtResource("1_ho0j7")
+region = Rect2(480, 0, 60, 60)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_fqe1t"]
+atlas = ExtResource("1_ho0j7")
+region = Rect2(540, 0, 60, 60)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_hd6n3"]
+atlas = ExtResource("1_ho0j7")
+region = Rect2(0, 60, 60, 60)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_my0f8"]
+atlas = ExtResource("1_ho0j7")
+region = Rect2(60, 60, 60, 60)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_swxvl"]
+atlas = ExtResource("1_ho0j7")
+region = Rect2(120, 60, 60, 60)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_dkn17"]
+atlas = ExtResource("1_ho0j7")
+region = Rect2(180, 60, 60, 60)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_v284d"]
+atlas = ExtResource("1_ho0j7")
+region = Rect2(240, 60, 60, 60)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_pdkyv"]
+atlas = ExtResource("1_ho0j7")
+region = Rect2(300, 60, 60, 60)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_2euiv"]
+atlas = ExtResource("1_ho0j7")
+region = Rect2(360, 60, 60, 60)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_ytlys"]
+atlas = ExtResource("1_ho0j7")
+region = Rect2(420, 60, 60, 60)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_868cf"]
+atlas = ExtResource("1_ho0j7")
+region = Rect2(480, 60, 60, 60)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_40xx6"]
+atlas = ExtResource("1_ho0j7")
+region = Rect2(540, 60, 60, 60)
+
+[sub_resource type="SpriteFrames" id="SpriteFrames_tw2uu"]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_ql0ek")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_crhka")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_fg562")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_7wlhj")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_p41q6")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_j1x81")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_rqyw1")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_eeq2r")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_a4bes")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_fqe1t")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_hd6n3")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_my0f8")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_swxvl")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_dkn17")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_v284d")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_pdkyv")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_2euiv")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_ytlys")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_868cf")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_40xx6")
+}],
+"loop": 1,
+"name": &"default",
+"speed": 6.0
+}]
+
+[node name="Tree" type="AnimatedSprite2D" unique_id=1524053932]
+material = SubResource("ShaderMaterial_crhka")
+sprite_frames = SubResource("SpriteFrames_tw2uu")
+autoplay = "default"
+frame_progress = 0.49731746

@@ -1,0 +1,16 @@
+[gd_scene format=3 uid="uid://saajx8la8p06"]
+
+[ext_resource type="Shader" uid="uid://k5wqirsmequy" path="res://shaders/cut.gdshader" id="1_5bqsg"]
+[ext_resource type="Texture2D" uid="uid://bj1po53axowri" path="res://test.png" id="1_55u4m"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_nwnet"]
+shader = ExtResource("1_5bqsg")
+shader_parameter/degree = 8.6850004125375
+shader_parameter/time = 0.0
+
+[node name="ShadersTest" type="Node2D" unique_id=957073978]
+
+[node name="Sprite2D" type="Sprite2D" parent="." unique_id=564349837]
+material = SubResource("ShaderMaterial_nwnet")
+position = Vector2(30, 30)
+texture = ExtResource("1_55u4m")

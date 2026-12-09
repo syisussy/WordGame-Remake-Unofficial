@@ -1,0 +1,6 @@
+[gd_scene format=3 uid="uid://8kg5ulf4efkx"]
+
+[ext_resource type="Script" uid="uid://c2fvdiqpqtpyr" path="res://component/animation/script/fusion.gd" id="1_ylpwt"]
+
+[node name="Fusion" type="Node2D" unique_id=659323525]
+script = ExtResource("1_ylpwt")

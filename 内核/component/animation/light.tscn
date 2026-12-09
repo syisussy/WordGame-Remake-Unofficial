@@ -1,0 +1,68 @@
+[gd_scene format=3 uid="uid://b51o2hpm7q66o"]
+
+[ext_resource type="Script" uid="uid://c6vu0fjwg8f44" path="res://component/animation/script/light.gd" id="1_76cvb"]
+
+[sub_resource type="Shader" id="4"]
+code = "shader_type canvas_item;
+//render_mode blend_add;
+
+uniform float pixels : hint_range(1, 60) = 30.0;
+
+varying flat vec4 modulate;
+void vertex() {
+	modulate = COLOR;
+}
+
+void fragment() {
+	vec2 pixel_uv = UV;
+	pixel_uv -= mod(pixel_uv, vec2(1.0/pixels, 1.0/pixels));
+	
+	float d = 1. - length(2.0 * pixel_uv - 1.0);
+	d = max(0., d);
+	
+	COLOR.a = d * 0.5;
+	
+	COLOR *= modulate;
+}
+"
+
+[sub_resource type="ShaderMaterial" id="5"]
+shader = SubResource("4")
+shader_parameter/pixels = 60.0
+
+[sub_resource type="Animation" id="6"]
+resource_name = "light_up"
+length = 2.0
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath(".:modulate")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 0.2, 0.5, 1.1, 2),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1),
+"update": 0,
+"values": [Color(1, 1, 1, 0), Color(1, 1, 1, 0), Color(1, 1, 1, 1), Color(1, 1, 1, 1), Color(1, 1, 1, 0)]
+}
+
+[sub_resource type="AnimationLibrary" id="AnimationLibrary_qwbgd"]
+_data = {
+&"light_up": SubResource("6")
+}
+
+[node name="Light" type="Node2D" unique_id=509724615]
+modulate = Color(1, 1, 1, 0)
+z_index = 21
+position = Vector2(30, 30)
+script = ExtResource("1_76cvb")
+
+[node name="ColorRect" type="ColorRect" parent="." unique_id=1611751716]
+material = SubResource("5")
+offset_left = -60.0
+offset_top = -60.0
+offset_right = 60.0
+offset_bottom = 60.0
+
+[node name="AnimationPlayer" type="AnimationPlayer" parent="." unique_id=1270868884]
+libraries/ = SubResource("AnimationLibrary_qwbgd")

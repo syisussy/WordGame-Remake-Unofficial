@@ -1,0 +1,286 @@
+[gd_scene format=3 uid="uid://ceostxo0uxgx"]
+
+[ext_resource type="Script" uid="uid://bgxpyc3sg803i" path="res://global_singleton/esc_ui.gd" id="1_j8vg7"]
+[ext_resource type="Texture2D" uid="uid://cq671javggis" path="res://texture/base/base_plot.png" id="2_8nfru"]
+[ext_resource type="Texture2D" uid="uid://d1qay0dmnbejy" path="res://texture/esc_menu/移動.png" id="3_6grch"]
+[ext_resource type="Texture2D" uid="uid://buc1vs8ap8msb" path="res://texture/esc_menu/WASD.png" id="4_h5iss"]
+[ext_resource type="Texture2D" uid="uid://c27ankrkr4ukx" path="res://texture/esc_menu/方向鍵.png" id="5_6wuja"]
+[ext_resource type="Texture2D" uid="uid://defwj1rd8htgg" path="res://texture/esc_menu/space.png" id="5_241el"]
+[ext_resource type="Texture2D" uid="uid://cnta13vs7foqj" path="res://texture/esc_menu/backspace.png" id="5_k72ai"]
+[ext_resource type="Texture2D" uid="uid://cvnkhmbc8i38" path="res://texture/esc_menu/重置_全-06.png" id="6_yanqb"]
+[ext_resource type="Texture2D" uid="uid://doa5007umkvkh" path="res://texture/esc_menu/enter.png" id="7_lkiug"]
+[ext_resource type="Texture2D" uid="uid://djdl527jhafd6" path="res://texture/esc_menu/互動.png" id="8_pjg0t"]
+[ext_resource type="Texture2D" uid="uid://cu4tpvx8arc3u" path="res://texture/esc_menu/delete.png" id="8_r1jyp"]
+[ext_resource type="Script" uid="uid://dnn4ugd1b85ps" path="res://component/script/draw.gd" id="10_eg1fc"]
+[ext_resource type="Texture2D" uid="uid://q6gqhqq830jj" path="res://texture/esc_menu/Ｘ字鍵-04.png" id="11_eilem"]
+[ext_resource type="Texture2D" uid="uid://c2fvrhxs4drla" path="res://texture/esc_menu/shift.png" id="11_n5a8q"]
+[ext_resource type="Texture2D" uid="uid://brp36niqf1p01" path="res://texture/esc_menu/刪字.png" id="13_oh06x"]
+[ext_resource type="Texture2D" uid="uid://cfpg0phkejpme" path="res://texture/esc_menu/推字組字.png" id="14_r1jyp"]
+[ext_resource type="Texture2D" uid="uid://c0e7ux6pe803u" path="res://texture/esc_menu/推字.png" id="15_n5a8q"]
+[ext_resource type="Texture2D" uid="uid://b5hoh7xhaln1i" path="res://texture/esc_menu/alt.png" id="15_oh06x"]
+[ext_resource type="Texture2D" uid="uid://baae8cf0p31cn" path="res://texture/esc_menu/tab.png" id="16_8t8hr"]
+
+[sub_resource type="Shader" id="1"]
+code = "shader_type canvas_item;
+
+uniform float time : hint_range(0, 1) = 0.0;
+
+void fragment()
+{	
+	COLOR = vec4(0.0,0.0,0.0,1.0);
+	
+	vec2 uv = UV;
+	vec2 center = vec2(0.5, 0.5);
+	
+	COLOR.a = min((0.2 + distance(uv, center)) * time*5.0, 0.9);
+}
+"
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_uwlxr"]
+shader = SubResource("1")
+shader_parameter/time = 0.0
+
+[sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_6grch"]
+texture = ExtResource("2_8nfru")
+texture_region_size = Vector2i(60, 60)
+0:0/0 = 0
+
+[sub_resource type="TileSet" id="TileSet_tw2uu"]
+tile_size = Vector2i(60, 60)
+sources/0 = SubResource("TileSetAtlasSource_6grch")
+
+[node name="EscUi" type="CanvasLayer" unique_id=147025597]
+layer = 128
+script = ExtResource("1_j8vg7")
+
+[node name="ColorRect" type="ColorRect" parent="." unique_id=1845393325]
+material = SubResource("ShaderMaterial_uwlxr")
+offset_right = 1920.0
+offset_bottom = 1080.0
+color = Color(0, 0, 0, 0.6862745)
+
+[node name="TileMap" type="TileMap" parent="." unique_id=1443668415]
+modulate = Color(0, 0, 0, 1)
+tile_set = SubResource("TileSet_tw2uu")
+format = 2
+layer_0/tile_data = PackedInt32Array(0, 0, 0, 65536, 0, 0, 131072, 0, 0, 196608, 0, 0, 262144, 0, 0, 327680, 0, 0, 393216, 0, 0, 458752, 0, 0, 524288, 0, 0, 589824, 0, 0, 655360, 0, 0, 720896, 0, 0, 786432, 0, 0, 851968, 0, 0, 917504, 0, 0, 983040, 0, 0, 1048576, 0, 0, 1114112, 0, 0, 1114113, 0, 0, 1114114, 0, 0, 1114115, 0, 0, 1114116, 0, 0, 1114117, 0, 0, 1114118, 0, 0, 1114119, 0, 0, 1114120, 0, 0, 1114121, 0, 0, 1114122, 0, 0, 1114123, 0, 0, 1114124, 0, 0, 1114125, 0, 0, 1114126, 0, 0, 1114127, 0, 0, 1114128, 0, 0, 1114129, 0, 0, 1114130, 0, 0, 1114131, 0, 0, 1114132, 0, 0, 1114133, 0, 0, 1114134, 0, 0, 1114135, 0, 0, 1114136, 0, 0, 1114137, 0, 0, 1114138, 0, 0, 1114139, 0, 0, 1114140, 0, 0, 1114141, 0, 0, 1114142, 0, 0, 1114143, 0, 0, 1048607, 0, 0, 983071, 0, 0, 917535, 0, 0, 851999, 0, 0, 786463, 0, 0, 720927, 0, 0, 655391, 0, 0, 589855, 0, 0, 524319, 0, 0, 458783, 0, 0, 393247, 0, 0, 327711, 0, 0, 262175, 0, 0, 196639, 0, 0, 131103, 0, 0, 65567, 0, 0, 31, 0, 0, 30, 0, 0, 29, 0, 0, 28, 0, 0, 27, 0, 0, 26, 0, 0, 25, 0, 0, 24, 0, 0, 23, 0, 0, 22, 0, 0, 21, 0, 0, 20, 0, 0, 19, 0, 0, 18, 0, 0, 17, 0, 0, 16, 0, 0, 15, 0, 0, 14, 0, 0, 13, 0, 0, 12, 0, 0, 11, 0, 0, 10, 0, 0, 9, 0, 0, 8, 0, 0, 7, 0, 0, 6, 0, 0, 5, 0, 0, 4, 0, 0, 3, 0, 0, 2, 0, 0, 1, 0, 0)
+
+[node name="input_key_scn" type="Node2D" parent="." unique_id=2080363973]
+
+[node name="操作1" type="Node2D" parent="input_key_scn" unique_id=1753985153]
+
+[node name="移动" type="TextureRect" parent="input_key_scn/操作1" unique_id=1547220292]
+offset_left = 182.0
+offset_top = 1021.0
+offset_right = 421.0
+offset_bottom = 1081.0
+texture = ExtResource("4_h5iss")
+
+[node name="互动" type="TextureRect" parent="input_key_scn/操作1" unique_id=2119398959]
+offset_left = 679.0
+offset_top = 1019.0
+offset_right = 918.0
+offset_bottom = 1079.0
+scale = Vector2(0.7600049, 1)
+texture = ExtResource("5_241el")
+
+[node name="删字" type="TextureRect" parent="input_key_scn/操作1" unique_id=1157134654]
+offset_left = 182.0
+offset_right = 421.0
+offset_bottom = 60.0
+scale = Vector2(1.0400074, 1)
+texture = ExtResource("5_k72ai")
+
+[node name="推字" type="TextureRect" parent="input_key_scn/操作1" unique_id=1951600205]
+offset_left = 915.0
+offset_right = 1094.0
+offset_bottom = 60.0
+texture = ExtResource("4_h5iss")
+
+[node name="重置" type="TextureRect" parent="input_key_scn/操作1" unique_id=251732981]
+offset_left = 1500.0
+offset_top = 1021.0
+offset_right = 1919.0
+offset_bottom = 1082.0
+texture = ExtResource("6_yanqb")
+
+[node name="Node2D" type="Node2D" parent="input_key_scn/操作1" unique_id=1986991271]
+position = Vector2(1501, 1021)
+script = ExtResource("10_eg1fc")
+text = "重置："
+text_color = Color(0.7750634, 0.7750634, 0.7750634, 1)
+
+[node name="操作2" type="Node2D" parent="input_key_scn" unique_id=1232561307]
+
+[node name="移动" type="TextureRect" parent="input_key_scn/操作2" unique_id=85289097]
+offset_left = 182.0
+offset_top = 1021.0
+offset_right = 421.0
+offset_bottom = 1081.0
+texture = ExtResource("5_6wuja")
+
+[node name="互动" type="TextureRect" parent="input_key_scn/操作2" unique_id=1257140450]
+offset_left = 679.0
+offset_top = 1019.0
+offset_right = 918.0
+offset_bottom = 1079.0
+scale = Vector2(0.7600049, 1)
+texture = ExtResource("7_lkiug")
+
+[node name="删字" type="TextureRect" parent="input_key_scn/操作2" unique_id=1852494760]
+offset_left = 182.0
+offset_right = 421.0
+offset_bottom = 60.0
+scale = Vector2(0.7600049, 1)
+texture = ExtResource("8_r1jyp")
+
+[node name="推字" type="TextureRect" parent="input_key_scn/操作2" unique_id=1085066681]
+offset_left = 915.0
+offset_right = 1094.0
+offset_bottom = 60.0
+texture = ExtResource("5_6wuja")
+
+[node name="Node2D" type="Node2D" parent="input_key_scn/操作2" unique_id=917805145]
+position = Vector2(1447, 1021)
+script = ExtResource("10_eg1fc")
+text = "繁/简体转换："
+text_color = Color(0.7750634, 0.7750634, 0.7750634, 1)
+
+[node name="繁简转换" type="TextureRect" parent="input_key_scn/操作2" unique_id=1990076418]
+offset_left = 1858.0
+offset_top = 1021.0
+offset_right = 2217.0
+offset_bottom = 1082.0
+scale = Vector2(0.18, 1.0799805)
+texture = ExtResource("11_eilem")
+
+[node name="移动" type="TextureRect" parent="input_key_scn" unique_id=423210327]
+offset_top = 1021.0
+offset_right = 179.0
+offset_bottom = 1081.0
+texture = ExtResource("3_6grch")
+
+[node name="互动" type="TextureRect" parent="input_key_scn" unique_id=219554023]
+offset_left = 485.0
+offset_top = 1021.0
+offset_right = 664.0
+offset_bottom = 1081.0
+texture = ExtResource("8_pjg0t")
+
+[node name="跑步" type="TextureRect" parent="input_key_scn" unique_id=1184603560]
+offset_left = 932.0
+offset_top = 1021.0
+offset_right = 1291.0
+offset_bottom = 1082.0
+texture = ExtResource("11_n5a8q")
+
+[node name="Node2D" type="Node2D" parent="input_key_scn/跑步" unique_id=965575519]
+position = Vector2(-5, 0)
+script = ExtResource("10_eg1fc")
+text = "跑步："
+text_color = Color(0.7750634, 0.7750634, 0.7750634, 1)
+
+[node name="删字" type="TextureRect" parent="input_key_scn" unique_id=1038792224]
+offset_right = 179.0
+offset_bottom = 60.0
+texture = ExtResource("13_oh06x")
+
+[node name="推字_组字" type="TextureRect" parent="input_key_scn" unique_id=30888876]
+offset_left = 556.0
+offset_right = 915.0
+offset_bottom = 60.0
+texture = ExtResource("14_r1jyp")
+
+[node name="推字" type="TextureRect" parent="input_key_scn" unique_id=2141707089]
+offset_left = 729.0
+offset_right = 1088.0
+offset_bottom = 60.0
+scale = Vector2(0.52, 1)
+texture = ExtResource("15_n5a8q")
+
+[node name="拉字" type="TextureRect" parent="input_key_scn" unique_id=1899381812]
+offset_left = 1182.0
+offset_right = 1541.0
+offset_bottom = 60.0
+texture = ExtResource("15_oh06x")
+
+[node name="Node2D" type="Node2D" parent="input_key_scn/拉字" unique_id=523758312]
+position = Vector2(25, 0)
+script = ExtResource("10_eg1fc")
+text = "拉字："
+text_color = Color(0.7750634, 0.7750634, 0.7750634, 1)
+
+[node name="拆字1" type="TextureRect" parent="input_key_scn" unique_id=10691039]
+offset_left = 1588.0
+offset_right = 1947.0
+offset_bottom = 61.0
+scale = Vector2(0.91999996, 1)
+texture = ExtResource("16_8t8hr")
+
+[node name="Node2D" type="Node2D" parent="input_key_scn/拆字1" unique_id=631522368]
+position = Vector2(17.391304, 0)
+script = ExtResource("10_eg1fc")
+text = "拆字："
+text_color = Color(0.7750634, 0.7750634, 0.7750634, 1)
+
+[node name="拆字2" type="TextureRect" parent="input_key_scn" unique_id=1965901560]
+offset_left = 1599.0
+offset_right = 1958.0
+offset_bottom = 61.0
+scale = Vector2(0.52, 1)
+
+[node name="options" type="Node2D" parent="." unique_id=825401801]
+modulate = Color(1, 1, 1, 0)
+
+[node name="option_hint" type="Node2D" parent="options" unique_id=1698260442]
+position = Vector2(600, 660)
+
+[node name="WordSprite" type="Node2D" parent="options/option_hint" unique_id=119507507]
+script = ExtResource("10_eg1fc")
+text = "想沉思一下"
+
+[node name="option_setting" type="Node2D" parent="options" unique_id=655778502]
+position = Vector2(1020, 660)
+
+[node name="WordSprite" type="Node2D" parent="options/option_setting" unique_id=252472297]
+script = ExtResource("10_eg1fc")
+text = "想調整狀態"
+
+[node name="option_back" type="Node2D" parent="options" unique_id=163555387]
+position = Vector2(600, 840)
+
+[node name="WordSprite" type="Node2D" parent="options/option_back" unique_id=519865571]
+script = ExtResource("10_eg1fc")
+text = "想停止沉思"
+
+[node name="option_leave" type="Node2D" parent="options" unique_id=288491342]
+position = Vector2(1020, 840)
+
+[node name="WordSprite" type="Node2D" parent="options/option_leave" unique_id=1438280170]
+script = ExtResource("10_eg1fc")
+text = "想離開旅程"
+
+[node name="cursor" type="Node2D" parent="options" unique_id=870874580]
+position = Vector2(540, 660)
+
+[node name="WordSprite" type="Node2D" parent="options/cursor" unique_id=2103343850]
+script = ExtResource("10_eg1fc")
+text = "我"
+
+[node name="hint_content" type="Node2D" parent="options" unique_id=1030648619]
+position = Vector2(390, 510)
+
+[node name="WordSprite" type="Node2D" parent="options/hint_content" unique_id=1168438350]
+script = ExtResource("10_eg1fc")
+
+[node name="title" type="Node2D" parent="options" unique_id=1605974630]
+position = Vector2(870, 210)
+
+[node name="WordSprite" type="Node2D" parent="options/title" unique_id=524732041]
+script = ExtResource("10_eg1fc")
+
+[node name="hint_title" type="Node2D" parent="options" unique_id=501370551]
+position = Vector2(390, 450)
+
+[node name="WordSprite" type="Node2D" parent="options/hint_title" unique_id=2034399268]
+script = ExtResource("10_eg1fc")

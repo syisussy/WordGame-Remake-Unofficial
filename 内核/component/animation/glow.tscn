@@ -1,0 +1,11 @@
+[gd_scene format=3 uid="uid://daye6terfhlpc"]
+
+[ext_resource type="Shader" uid="uid://b2ultj1tvcvjs" path="res://shaders/effect/001_CandleLight_Shader.gdshader" id="1_gr5ax"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_tw2uu"]
+shader = ExtResource("1_gr5ax")
+
+[node name="Glow" type="ColorRect" unique_id=1729485522]
+material = SubResource("ShaderMaterial_tw2uu")
+offset_right = 60.0
+offset_bottom = 60.0

@@ -1,0 +1,66 @@
+[gd_scene format=3 uid="uid://cs1neay6dmg4b"]
+
+[ext_resource type="Script" uid="uid://b6vyhalncx1h4" path="res://component/animation/script/switch_tscn.gd" id="1_c3103"]
+
+[sub_resource type="Animation" id="Animation_jir76"]
+length = 0.001
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("SwitchTscn/ColorRect:modulate")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Color(1, 1, 1, 1)]
+}
+
+[sub_resource type="Animation" id="Animation_vialr"]
+resource_name = "super_sentence"
+length = 0.4
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("SwitchTscn/ColorRect:modulate")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 0.1, 0.36666667),
+"transitions": PackedFloat32Array(1, 1, 1),
+"update": 0,
+"values": [Color(0, 0, 0, 0), Color(1, 1, 1, 0.43529412), Color(0, 0, 0, 0)]
+}
+
+[sub_resource type="Animation" id="Animation_2ui3e"]
+resource_name = "transition"
+length = 3.0
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("SwitchTscn/ColorRect:modulate")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 1, 2, 3),
+"transitions": PackedFloat32Array(1, 1, 1, 1),
+"update": 0,
+"values": [Color(1, 1, 1, 0), Color(1, 1, 1, 1), Color(1, 1, 1, 1), Color(1, 1, 1, 0)]
+}
+
+[sub_resource type="AnimationLibrary" id="AnimationLibrary_hie6j"]
+_data = {
+&"RESET": SubResource("Animation_jir76"),
+&"super_sentence": SubResource("Animation_vialr"),
+&"transition": SubResource("Animation_2ui3e")
+}
+
+[node name="SwitchTscn" type="AnimationPlayer" unique_id=1884675233]
+libraries/ = SubResource("AnimationLibrary_hie6j")
+script = ExtResource("1_c3103")
+
+[node name="ColorRect" type="ColorRect" parent="." unique_id=2014139295]
+modulate = Color(0, 0, 0, 0)
+offset_right = 1920.0
+offset_bottom = 1080.0

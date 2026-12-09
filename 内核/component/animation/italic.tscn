@@ -1,0 +1,51 @@
+[gd_scene format=3 uid="uid://bnlm7g2mqccil"]
+
+[ext_resource type="Texture2D" uid="uid://bl6xnpr8b1qii" path="res://texture/animation/italic/italic_walk.png" id="1_2hcu3"]
+[ext_resource type="Shader" uid="uid://cucvwfhh02r2m" path="res://shaders/deblack.gdshader" id="1_darna"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_2slpj"]
+shader = ExtResource("1_darna")
+shader_parameter/black_point = 0.0
+shader_parameter/white_point = 1.0
+shader_parameter/use_max_channel = true
+shader_parameter/fix_dark_edges = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_darna"]
+atlas = ExtResource("1_2hcu3")
+region = Rect2(0, 0, 60, 60)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_2slpj"]
+atlas = ExtResource("1_2hcu3")
+region = Rect2(60, 0, 60, 60)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_37ejt"]
+atlas = ExtResource("1_2hcu3")
+region = Rect2(120, 0, 60, 60)
+
+[sub_resource type="SpriteFrames" id="SpriteFrames_12j5o"]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_darna")
+}],
+"loop": 0,
+"name": &"default",
+"speed": 5.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_2slpj")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_37ejt")
+}],
+"loop": 0,
+"name": &"move",
+"speed": 5.0
+}]
+
+[node name="Italic" type="AnimatedSprite2D" unique_id=1523321237]
+material = SubResource("ShaderMaterial_2slpj")
+position = Vector2(30, 30)
+sprite_frames = SubResource("SpriteFrames_12j5o")
+animation = &"move"

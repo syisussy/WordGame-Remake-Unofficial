@@ -1,0 +1,220 @@
+[gd_scene format=3 uid="uid://cwo3v1hc88ovd"]
+
+[ext_resource type="FontFile" uid="uid://b7nsn2pqyud07" path="res://fonts/Zpix-v3.1.6.ttf" id="1_2b7o7"]
+[ext_resource type="Script" uid="uid://e0f4jabqe573" path="res://ui/debug/script/command_debug.gd" id="1_vpr0k"]
+[ext_resource type="Script" uid="uid://dgf6eboxunkw4" path="res://ui/debug/script/jump_line.gd" id="2_3d5ws"]
+
+[node name="CommandDebug" type="MarginContainer" unique_id=1177647135]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+theme_override_constants/margin_top = 145
+theme_override_constants/margin_bottom = 145
+script = ExtResource("1_vpr0k")
+
+[node name="code" type="PanelContainer" parent="." unique_id=107869314]
+custom_minimum_size = Vector2(400, 0)
+clip_contents = true
+layout_mode = 2
+size_flags_horizontal = 0
+mouse_filter = 2
+
+[node name="HBoxContainer" type="HBoxContainer" parent="code" unique_id=839696430]
+layout_mode = 2
+mouse_filter = 2
+
+[node name="PanelContainer" type="PanelContainer" parent="code/HBoxContainer" unique_id=1426665812]
+layout_mode = 2
+size_flags_horizontal = 3
+mouse_filter = 2
+
+[node name="ScrollContainer" type="ScrollContainer" parent="code/HBoxContainer/PanelContainer" unique_id=113558487]
+layout_mode = 2
+
+[node name="commands" type="VBoxContainer" parent="code/HBoxContainer/PanelContainer/ScrollContainer" unique_id=1379611838]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="jump_line" type="Control" parent="code/HBoxContainer" unique_id=1064494841]
+custom_minimum_size = Vector2(80, 0)
+layout_mode = 2
+mouse_filter = 2
+script = ExtResource("2_3d5ws")
+
+[node name="op" type="VBoxContainer" parent="code/HBoxContainer" unique_id=546804887]
+custom_minimum_size = Vector2(80, 0)
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 20
+
+[node name="Next" type="Button" parent="code/HBoxContainer/op" unique_id=2109286984]
+layout_mode = 2
+theme_override_fonts/font = ExtResource("1_2b7o7")
+text = "下一步"
+
+[node name="slow_press_run" type="Button" parent="code/HBoxContainer/op" unique_id=1001647679]
+layout_mode = 2
+theme_override_fonts/font = ExtResource("1_2b7o7")
+text = "慢速执行"
+
+[node name="press_run" type="Button" parent="code/HBoxContainer/op" unique_id=765491707]
+layout_mode = 2
+theme_override_fonts/font = ExtResource("1_2b7o7")
+text = "快速执行"
+
+[node name="overrunning" type="Button" parent="code/HBoxContainer/op" unique_id=2113500444]
+layout_mode = 2
+theme_override_fonts/font = ExtResource("1_2b7o7")
+text = "超速运行"
+
+[node name="Exit" type="Button" parent="code/HBoxContainer/op" unique_id=1036967852]
+layout_mode = 2
+theme_override_fonts/font = ExtResource("1_2b7o7")
+text = "退出调试"
+
+[node name="Fold" type="Button" parent="code/HBoxContainer/op" unique_id=685893088]
+layout_mode = 2
+theme_override_fonts/font = ExtResource("1_2b7o7")
+text = "收起"
+
+[node name="调试器失效" type="Label" parent="code/HBoxContainer/op" unique_id=89720932]
+visible = false
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0, 0, 1)
+theme_override_fonts/font = ExtResource("1_2b7o7")
+text = "调试器失效"
+
+[node name="vars" type="PanelContainer" parent="." unique_id=1767555243]
+modulate = Color(1, 1, 1, 0.5882353)
+custom_minimum_size = Vector2(300, 0)
+layout_mode = 2
+size_flags_horizontal = 8
+mouse_filter = 2
+
+[node name="MarginContainer" type="MarginContainer" parent="vars" unique_id=1410983091]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/margin_left = 25
+theme_override_constants/margin_top = 10
+theme_override_constants/margin_right = 10
+theme_override_constants/margin_bottom = 10
+
+[node name="ScrollContainer" type="ScrollContainer" parent="vars/MarginContainer" unique_id=859636255]
+layout_mode = 2
+
+[node name="varlist" type="VBoxContainer" parent="vars/MarginContainer/ScrollContainer" unique_id=457448787]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="display_code" type="Button" parent="." unique_id=554737422]
+visible = false
+custom_minimum_size = Vector2(20, 60)
+layout_mode = 2
+size_flags_horizontal = 0
+size_flags_vertical = 4
+theme_override_fonts/font = ExtResource("1_2b7o7")
+text = "显
+示
+执
+行
+流"
+
+[node name="code_block_expand" type="PanelContainer" parent="." unique_id=199915995]
+visible = false
+custom_minimum_size = Vector2(1000, 0)
+layout_mode = 2
+size_flags_horizontal = 4
+
+[node name="VBoxContainer" type="VBoxContainer" parent="code_block_expand" unique_id=1182774078]
+layout_mode = 2
+
+[node name="PanelContainer" type="PanelContainer" parent="code_block_expand/VBoxContainer" unique_id=1798630783]
+custom_minimum_size = Vector2(0, 35)
+layout_mode = 2
+
+[node name="close" type="Button" parent="code_block_expand/VBoxContainer/PanelContainer" unique_id=1921510127]
+layout_mode = 2
+size_flags_horizontal = 8
+theme_override_fonts/font = ExtResource("1_2b7o7")
+theme_override_font_sizes/font_size = 16
+text = "关闭"
+
+[node name="title" type="Label" parent="code_block_expand/VBoxContainer/PanelContainer" unique_id=777303205]
+custom_minimum_size = Vector2(300, 0)
+layout_mode = 2
+size_flags_horizontal = 0
+theme_override_fonts/font = ExtResource("1_2b7o7")
+text = " move &player, \"up\""
+text_overrun_behavior = 5
+
+[node name="TextEdit" type="TextEdit" parent="code_block_expand/VBoxContainer" unique_id=916623058]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_colors/font_readonly_color = Color(0.8745098, 0.8745098, 0.8745098, 1)
+theme_override_fonts/font = ExtResource("1_2b7o7")
+text = "move &player, \"up\""
+editable = false
+wrap_mode = 1
+
+[node name="set_val_expand" type="PanelContainer" parent="." unique_id=1518860995]
+visible = false
+custom_minimum_size = Vector2(1000, 0)
+layout_mode = 2
+size_flags_horizontal = 4
+
+[node name="VBoxContainer" type="VBoxContainer" parent="set_val_expand" unique_id=1165782383]
+layout_mode = 2
+
+[node name="PanelContainer" type="PanelContainer" parent="set_val_expand/VBoxContainer" unique_id=1586450248]
+custom_minimum_size = Vector2(0, 35)
+layout_mode = 2
+
+[node name="title" type="Label" parent="set_val_expand/VBoxContainer/PanelContainer" unique_id=1409787497]
+custom_minimum_size = Vector2(1100, 0)
+layout_mode = 2
+size_flags_horizontal = 0
+theme_override_fonts/font = ExtResource("1_2b7o7")
+text_overrun_behavior = 5
+
+[node name="HBoxContainer" type="HBoxContainer" parent="set_val_expand/VBoxContainer/PanelContainer" unique_id=1910804783]
+layout_mode = 2
+alignment = 2
+
+[node name="yes" type="Button" parent="set_val_expand/VBoxContainer/PanelContainer/HBoxContainer" unique_id=87916981]
+layout_mode = 2
+size_flags_horizontal = 8
+theme_override_fonts/font = ExtResource("1_2b7o7")
+theme_override_font_sizes/font_size = 16
+text = "确定"
+
+[node name="close" type="Button" parent="set_val_expand/VBoxContainer/PanelContainer/HBoxContainer" unique_id=66009471]
+layout_mode = 2
+size_flags_horizontal = 8
+theme_override_fonts/font = ExtResource("1_2b7o7")
+theme_override_font_sizes/font_size = 16
+text = "关闭"
+
+[node name="TextEdit" type="TextEdit" parent="set_val_expand/VBoxContainer" unique_id=98027500]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_colors/font_readonly_color = Color(0.8745098, 0.8745098, 0.8745098, 1)
+theme_override_fonts/font = ExtResource("1_2b7o7")
+placeholder_text = "输入表达式，比如 '10'"
+wrap_mode = 1
+
+[connection signal="pressed" from="code/HBoxContainer/op/Next" to="." method="_on_next_pressed"]
+[connection signal="button_down" from="code/HBoxContainer/op/slow_press_run" to="." method="_on_slow_press_run_button_down"]
+[connection signal="button_up" from="code/HBoxContainer/op/slow_press_run" to="." method="_on_slow_press_run_button_up"]
+[connection signal="button_down" from="code/HBoxContainer/op/press_run" to="." method="_on_press_run_button_down"]
+[connection signal="button_up" from="code/HBoxContainer/op/press_run" to="." method="_on_press_run_button_up"]
+[connection signal="button_down" from="code/HBoxContainer/op/overrunning" to="." method="_on_overrunning_button_down"]
+[connection signal="button_up" from="code/HBoxContainer/op/overrunning" to="." method="_on_overrunning_button_up"]
+[connection signal="pressed" from="code/HBoxContainer/op/Exit" to="." method="_on_exit_pressed"]
+[connection signal="pressed" from="code/HBoxContainer/op/Fold" to="." method="_on_fold_pressed"]
+[connection signal="pressed" from="display_code" to="." method="_on_display_code_pressed"]
+[connection signal="pressed" from="code_block_expand/VBoxContainer/PanelContainer/close" to="." method="_on_close_pressed"]
+[connection signal="pressed" from="set_val_expand/VBoxContainer/PanelContainer/HBoxContainer/yes" to="." method="_on_set_val_yes_pressed"]
+[connection signal="pressed" from="set_val_expand/VBoxContainer/PanelContainer/HBoxContainer/close" to="." method="_on_set_val_close_pressed"]

@@ -1,0 +1,14 @@
+[gd_scene format=3 uid="uid://j41ip4xfj37s"]
+
+[ext_resource type="Script" uid="uid://dt2qs65qts05f" path="res://component/script/base_map.gd" id="1_n2mf3"]
+[ext_resource type="Script" uid="uid://bkm4slx6fpfxp" path="res://component/script/command_interpreter.gd" id="3_ohc12"]
+
+[node name="BaseMap" type="Node2D" unique_id=2056204742]
+script = ExtResource("1_n2mf3")
+player_init_data = Dictionary[String, Variant]({})
+
+[node name="Items" type="Node" parent="." unique_id=1674892737]
+script = ExtResource("3_ohc12")
+
+[node name="Camera2D" type="Camera2D" parent="." unique_id=1916578021]
+position = Vector2(960, 540)

@@ -1,0 +1,81 @@
+[gd_scene format=3 uid="uid://dtdi54ngsho1x"]
+
+[ext_resource type="FontFile" uid="uid://b7nsn2pqyud07" path="res://fonts/Zpix-v3.1.6.ttf" id="1_8q4ol"]
+[ext_resource type="Script" uid="uid://dho7i72brv7xq" path="res://ui/debug/script/code_block.gd" id="1_xxujb"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_tw2uu"]
+bg_color = Color(0.6784314, 0.6039216, 0.023529412, 0.3137255)
+corner_radius_top_left = 3
+corner_radius_top_right = 3
+corner_radius_bottom_right = 3
+corner_radius_bottom_left = 3
+
+[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_tw2uu"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_pgvfq"]
+bg_color = Color(0.7254902, 0.7254902, 0.7254902, 0.34901962)
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_avd12"]
+bg_color = Color(0.86036915, 0.8603692, 0.8603692, 0.49411765)
+
+[node name="code_block" type="PanelContainer" unique_id=1871990239]
+custom_minimum_size = Vector2(0, 35)
+script = ExtResource("1_xxujb")
+
+[node name="path" type="RichTextLabel" parent="." unique_id=873078000]
+custom_minimum_size = Vector2(200, 15)
+layout_mode = 2
+size_flags_horizontal = 0
+size_flags_vertical = 0
+offset_transform_enabled = true
+offset_transform_position = Vector2(4, 0)
+theme_override_fonts/normal_font = ExtResource("1_8q4ol")
+theme_override_fonts/bold_font = ExtResource("1_8q4ol")
+theme_override_fonts/bold_italics_font = ExtResource("1_8q4ol")
+theme_override_fonts/italics_font = ExtResource("1_8q4ol")
+theme_override_fonts/mono_font = ExtResource("1_8q4ol")
+theme_override_font_sizes/normal_font_size = 12
+theme_override_font_sizes/bold_font_size = 12
+theme_override_font_sizes/bold_italics_font_size = 12
+theme_override_font_sizes/italics_font_size = 12
+theme_override_font_sizes/mono_font_size = 12
+bbcode_enabled = true
+text = "Rip: 0 [color=FFFF00]on_start:[/color]"
+scroll_active = false
+autowrap_mode = 0
+autowrap_trim_flags = 0
+shortcut_keys_enabled = false
+
+[node name="op" type="Label" parent="." unique_id=908069516]
+custom_minimum_size = Vector2(213.215, 20)
+layout_mode = 2
+size_flags_vertical = 8
+offset_transform_enabled = true
+offset_transform_position = Vector2(25, 0)
+theme_override_fonts/font = ExtResource("1_8q4ol")
+theme_override_font_sizes/font_size = 15
+text = "move &player, \"up\""
+autowrap_mode = 3
+text_overrun_behavior = 3
+
+[node name="highlight" type="PanelContainer" parent="." unique_id=809011497]
+visible = false
+layout_mode = 2
+mouse_filter = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_tw2uu")
+
+[node name="copy" type="Button" parent="." unique_id=1346594002]
+layout_mode = 2
+theme_override_styles/normal = SubResource("StyleBoxEmpty_tw2uu")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_pgvfq")
+theme_override_styles/hover = SubResource("StyleBoxFlat_avd12")
+
+[node name="Expand" type="Button" parent="." unique_id=73624175]
+layout_mode = 2
+size_flags_horizontal = 8
+theme_override_fonts/font = ExtResource("1_8q4ol")
+text = "展"
+
+[connection signal="mouse_exited" from="copy" to="." method="_on_copy_mouse_exited"]
+[connection signal="pressed" from="copy" to="." method="_on_copy_pressed"]
+[connection signal="pressed" from="Expand" to="." method="_on_expand_pressed"]

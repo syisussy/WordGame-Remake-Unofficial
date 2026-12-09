@@ -1,0 +1,107 @@
+[gd_scene format=3 uid="uid://bonwq45aoqnch"]
+
+[ext_resource type="Script" uid="uid://dgb7bm1l05g3s" path="res://component/animation/script/boom.gd" id="1_2yuwk"]
+
+[sub_resource type="Shader" id="1"]
+code = "shader_type canvas_item;
+
+uniform float t: hint_range(0., .99) = 0.;
+uniform mat2 pt1;
+uniform mat2 pt2;
+uniform mat2 pt3;
+uniform mat2 pt4;
+uniform mat2 pt5;
+uniform mat2 pt6;
+uniform mat2 pt7;
+uniform mat2 pt8;
+
+vec2 roteteUV(vec2 uv, vec2 pivot, float angle) {
+	float sine = sin(angle);
+	float cosine = cos(angle);
+	
+	vec2 uv_new;
+	
+	uv -= pivot;
+	uv_new.x = uv.x * cosine - uv.y * sine;
+	uv_new.y = uv.x * sine + uv.y * cosine;
+	uv_new += pivot;
+	
+	return uv_new;
+}
+
+float pix(vec2 pos_start, vec2 pos_end, float size, float u_time, vec2 u_uv) {
+	
+	u_time = fract(u_time);
+	float r_time = pow(u_time, .5);
+	
+	vec2 pos;// = (1.-r_time) * pos_start + r_time * pos_end;
+	
+	float throw = .5 * (pow(u_time, 2) - u_time);
+	pos.x = (1. - r_time) * pos_start.x + r_time * pos_end.x;
+	pos.y = (1. - u_time) * pos_start.y + u_time * pos_end.y + throw;
+	
+	size = clamp((1.-r_time) * 1.5 * size,0.,size);
+	
+	u_uv = roteteUV(u_uv, pos, u_time * 2. * PI);
+	
+	float alpha = step(pos.x-size/2., u_uv.x)*step(pos.y-size/2., u_uv.y)*step(u_uv.x, pos.x+size/2.)*step(u_uv.y, pos.y+size/2.);
+	
+	return alpha;
+}
+
+void fragment() {
+	COLOR.rgb = vec3(1.);
+	COLOR.a = pix(pt1[0], pt1[1], 1./3., t, UV);
+	COLOR.a += pix(pt2[0], pt2[1], 1./3., t, UV);
+	COLOR.a += pix(pt3[0], pt3[1], 1./3., t, UV);
+	COLOR.a += pix(pt4[0], pt4[1], 1./3., t, UV);
+	COLOR.a += pix(pt5[0], pt5[1], 1./3., t, UV);
+	COLOR.a += pix(pt6[0], pt6[1], 1./3., t, UV);
+	COLOR.a += pix(pt7[0], pt7[1], 1./3., t, UV);
+	COLOR.a += pix(pt8[0], pt8[1], 1./3., t, UV);
+	
+	COLOR.a *= step(t,0.98); 
+}"
+
+[sub_resource type="ShaderMaterial" id="2"]
+shader = SubResource("1")
+shader_parameter/t = 0.99
+shader_parameter/pt1 = Transform2D(0.5, 0.5, 0.072, 0.674, 0, 0)
+shader_parameter/pt2 = Transform2D(0.5, 0.5, 0.15, 0.35, 0, 0)
+shader_parameter/pt3 = Transform2D(0.5, 0.5, 0.75, 0.45, 0, 0)
+shader_parameter/pt4 = Transform2D(0.5, 0.5, 0.6, 0.77, 0, 0)
+shader_parameter/pt5 = Transform2D(0.5, 0.5, 0.32, 0.888, 0, 0)
+shader_parameter/pt6 = Transform2D(0.5, 0.5, 0.826, 0.272, 0, 0)
+shader_parameter/pt7 = Transform2D(0.5, 0.5, 0.468, 0.092, 0, 0)
+shader_parameter/pt8 = Transform2D(0.5, 0.5, 0.948, 0.686, 0, 0)
+
+[sub_resource type="Animation" id="3"]
+resource_name = "boom"
+length = 0.5
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath(".:material:shader_parameter/t")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 0.5),
+"transitions": PackedFloat32Array(1, 1),
+"update": 0,
+"values": [0.0, 0.99]
+}
+
+[sub_resource type="AnimationLibrary" id="AnimationLibrary_y56ch"]
+_data = {
+&"boom": SubResource("3")
+}
+
+[node name="ColorRect" type="ColorRect" unique_id=1989762731]
+material = SubResource("2")
+offset_right = 60.0
+offset_bottom = 60.0
+pivot_offset = Vector2(30, 30)
+script = ExtResource("1_2yuwk")
+
+[node name="AnimationPlayer" type="AnimationPlayer" parent="." unique_id=2125706524]
+libraries/ = SubResource("AnimationLibrary_y56ch")

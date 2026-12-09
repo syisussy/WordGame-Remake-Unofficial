@@ -1,0 +1,8 @@
+[gd_scene format=3 uid="uid://b3raupj6ao62w"]
+
+[ext_resource type="Script" uid="uid://4yprc04wsgpr" path="res://component/animation/script/cursor.gd" id="1_m0w8g"]
+
+[node name="continue_cursor" type="Node2D" unique_id=484240098]
+z_index = 10
+z_as_relative = false
+script = ExtResource("1_m0w8g")

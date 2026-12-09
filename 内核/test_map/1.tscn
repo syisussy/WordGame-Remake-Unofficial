@@ -1,0 +1,91 @@
+[gd_scene format=3 uid="uid://bxgqtxhm6gmol"]
+
+[ext_resource type="PackedScene" uid="uid://j41ip4xfj37s" path="res://component/base_map.tscn" id="1_4m17w"]
+[ext_resource type="Script" uid="uid://d3raml047uil3" path="res://test_map/start.gd" id="1_12iyr"]
+
+[node name="1" type="Node2D" unique_id=1879457074]
+script = ExtResource("1_12iyr")
+
+[node name="BaseMap" parent="." unique_id=2056204742 instance=ExtResource("1_4m17w")]
+plot_table = Dictionary[String, String]({
+"1, 1: 5, 5": "地毯"
+})
+unpack_table = "'他': '人', '也'"
+pack_table = "'人', '也': '他'"
+effective_arrange_table = "[
+{
+	\"text\": \"我afa\", \"level\": 5
+}
+]"
+items_init_table = "[
+	{
+		\"name\":\"abc\", \"text\":\"ab&fg＿＿f&agfas``hghf\", \"pos\": [12, 12], \"can_delete\": true
+	},
+	{
+		\"name\":\"我\", \"text\":\"火火树树炉钟\", \"text_color\": \"#FFFFFF\", \"pos\": [5, 5], \"command_list\": 
+\"
+on_start:
+	wait 20
+	event_end_hint &player
+	wait 20
+	set_del &我, false
+	cut &我
+	gradient &abc, [1, 0, 0, 1], 30
+	gvar a, 0
+	while a < 10
+		gvar a, (a + 1)
+		get_tick t
+		print [a, t]
+	end
+	create_item {\\\"name\\\": \\\"abc\\\", \\\"pos\\\": [0, 0], \\\"text\\\": \\\"1\\\", \\\"can_delete\\\": true, \\\"can_push\\\": true}, true
+	play_bgm \\\"美好的克里皮\\\"
+	loop_light &self
+	return
+on_p_touch:
+	call &溪水
+	return
+\", \"can_push\": true
+	},
+	{\"name\":\"afd\", \"text\":\"繁體\", \"pos\": [7, 7]},
+	{\"name\": \"溪水\", \"text\": \"溪溪溪溪溪溪&溪溪溪溪溪\", \"pos\": [18, 5], \"command_list\": 
+\"
+on_call:
+on_p_touch:
+	type {\\\"text\\\": \\\"你好你好||你好你好\\\", \\\"pos\\\": [6, 6], \\\"is_dialog_end\\\": false}
+	clear_type ''
+	return
+\"},
+{
+	\"name\": \"他\", \"text\": \"他\", \"pos\": [5, 6], \"can_split\": true, \"can_push\": true, \"command_list\":
+\"
+on_split:
+	death '死了。'
+	call &溪水
+	get_face d, &player
+	unpack &self, d
+	return
+\"
+}
+]"
+player_init_data = Dictionary[String, Variant]({
+"allow_delete_ability": true,
+"allow_push_ability": true,
+"allow_split_ability": true,
+"animation": true,
+"backrect_opacity": 1.0,
+"can_delete": false,
+"can_push": false,
+"can_split": false,
+"command_list": "",
+"footsteps": true,
+"fusion_table": "'树': '有'",
+"layer": "mid",
+"level": 1,
+"opacity": 1.0,
+"pos": Vector2i(0, 0),
+"show_direction_marker": true,
+"tags": [],
+"text": "人",
+"text_color": "#FFFFFFFF",
+"tilt_effect": false
+})

@@ -1,0 +1,114 @@
+[gd_scene format=3 uid="uid://c4a1ntex8f3pd"]
+
+[ext_resource type="Texture2D" uid="uid://beua5pgb1tku1" path="res://texture/animation/fire/fire.png" id="1"]
+
+[sub_resource type="Shader" id="1"]
+code = "shader_type canvas_item;
+render_mode blend_mix;
+
+// ---------- 波浪（原 vertex 着色器） ----------
+// 波浪速度与频率
+uniform float wave_speed : hint_range(0.0, 20.0) = 4.0;
+// 横向频率
+uniform float wave_freq_y : hint_range(0.0, 20.0) = 5.0;
+// 位移幅度（像素）
+uniform float wave_amp : hint_range(0.0, 10.0) = 1.0;
+
+// ---------- 扣黑（上一个 fragment 着色器） ----------
+uniform float black_point : hint_range(0.0, 1.0) = 0.0;
+uniform float white_point : hint_range(0.0, 1.0) = 1.0;
+uniform bool use_max_channel = true;
+uniform bool fix_dark_edges = true;
+
+void vertex() {
+	// 原始：float s = .5 * sin(4. * TIME + VERTEX.y * 5.);
+	//       float pix = 2.;
+	//       VERTEX.x += s * pix;
+	// 其中 .5 * 2. = 1，所以 s * pix 实际振幅 = 1 像素，
+	// 这里拆成独立参数 wave_amp 方便调节。
+	float s = 0.5 * sin(wave_speed * TIME + VERTEX.y * wave_freq_y);
+	VERTEX.x += s * wave_amp;
+}
+
+void fragment() {
+	vec4 src = COLOR;
+
+	// 亮度
+	float lum;
+	if (use_max_channel) {
+		lum = max(src.r, max(src.g, src.b));
+	} else {
+		lum = dot(src.rgb, vec3(0.299, 0.587, 0.114));
+	}
+
+	// [black_point, white_point] -> [0, 1]
+	float range = max(white_point - black_point, 0.0001);
+	float a = clamp((lum - black_point) / range, 0.0, 1.0);
+
+	COLOR.a = src.a * a;
+
+	// 反预乘，避免边缘发黑
+	if (fix_dark_edges && a > 0.001) {
+		COLOR.rgb = src.rgb / a;
+	} else {
+		COLOR.rgb = src.rgb;
+	}
+}"
+
+[sub_resource type="ShaderMaterial" id="2"]
+shader = SubResource("1")
+shader_parameter/wave_speed = 4.0
+shader_parameter/wave_freq_y = 5.0
+shader_parameter/wave_amp = 1.0
+shader_parameter/black_point = 0.0
+shader_parameter/white_point = 1.0
+shader_parameter/use_max_channel = true
+shader_parameter/fix_dark_edges = true
+
+[sub_resource type="Shader" id="3"]
+code = "shader_type canvas_item;
+
+varying flat vec4 modulate;
+void vertex() {
+	modulate = COLOR;
+}
+
+void fragment() {
+	
+	COLOR.rgb = vec3(1.);
+	float t = 1.2;
+	
+	float x = .5 + .25 * sin(floor(TIME/t) * 16479.);
+	float y = (1. - (fract(TIME/t))) / 2.;
+	vec2 pt = vec2(x, y);
+	
+	float size = .15 * (1. - (fract(TIME/t)));
+	size = min(size, .045);
+	
+	vec2 b = .8 * (step(pt-size, UV) * step(UV, pt+size));
+	
+	vec2 ct = vec2(.5);
+	float rad = .3;
+	rad += rad / 30. *(1. + sin(TIME * 17.));
+	float bright = .75;
+	float c = bright * (1. - max(min(distance(UV, ct)/rad, 1.), 0.));
+	
+	COLOR.a = .75 * b[0] * b[1] + c;
+	
+	COLOR *= modulate;
+}"
+
+[sub_resource type="ShaderMaterial" id="4"]
+shader = SubResource("3")
+
+[node name="candle_sprite" type="Sprite2D" unique_id=1328187688]
+material = SubResource("2")
+position = Vector2(30, 30)
+texture = ExtResource("1")
+
+[node name="candle_light" type="ColorRect" parent="." unique_id=968441562]
+material = SubResource("4")
+offset_left = -60.0
+offset_top = -60.0
+offset_right = 60.0
+offset_bottom = 60.0

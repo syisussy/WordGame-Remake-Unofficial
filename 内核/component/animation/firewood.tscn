@@ -1,0 +1,96 @@
+[gd_scene format=3 uid="uid://b5vs5cubl7deq"]
+
+[ext_resource type="Texture2D" uid="uid://bypr8rshyo6n0" path="res://texture/animation/firewood/firewood.png" id="1_k2abk"]
+[ext_resource type="Shader" uid="uid://cucvwfhh02r2m" path="res://shaders/deblack.gdshader" id="1_r0m7p"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_egbfa"]
+shader = ExtResource("1_r0m7p")
+shader_parameter/black_point = 0.0
+shader_parameter/white_point = 1.0
+shader_parameter/use_max_channel = true
+shader_parameter/fix_dark_edges = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_r0m7p"]
+atlas = ExtResource("1_k2abk")
+region = Rect2(0, 0, 60, 60)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_egbfa"]
+atlas = ExtResource("1_k2abk")
+region = Rect2(60, 0, 60, 60)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_prfu8"]
+atlas = ExtResource("1_k2abk")
+region = Rect2(120, 0, 60, 60)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_0f4lp"]
+atlas = ExtResource("1_k2abk")
+region = Rect2(180, 0, 60, 60)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_7g7h0"]
+atlas = ExtResource("1_k2abk")
+region = Rect2(240, 0, 60, 60)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_aheng"]
+atlas = ExtResource("1_k2abk")
+region = Rect2(300, 0, 60, 60)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_fqxg5"]
+atlas = ExtResource("1_k2abk")
+region = Rect2(360, 0, 60, 60)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_j5nfw"]
+atlas = ExtResource("1_k2abk")
+region = Rect2(420, 0, 60, 60)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_irno0"]
+atlas = ExtResource("1_k2abk")
+region = Rect2(480, 0, 60, 60)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_su7j4"]
+atlas = ExtResource("1_k2abk")
+region = Rect2(540, 0, 60, 60)
+
+[sub_resource type="SpriteFrames" id="SpriteFrames_tw2uu"]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_r0m7p")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_egbfa")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_prfu8")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_0f4lp")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_7g7h0")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_aheng")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_fqxg5")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_j5nfw")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_irno0")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_su7j4")
+}],
+"loop": 1,
+"name": &"default",
+"speed": 5.0
+}]
+
+[node name="Firewood" type="AnimatedSprite2D" unique_id=1559122739]
+material = SubResource("ShaderMaterial_egbfa")
+position = Vector2(30, 30)
+sprite_frames = SubResource("SpriteFrames_tw2uu")
+autoplay = "default"
+frame_progress = 0.095533304

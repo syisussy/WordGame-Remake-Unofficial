@@ -1,0 +1,51 @@
+[gd_scene format=3 uid="uid://bxsagixvbnaks"]
+
+[ext_resource type="Shader" uid="uid://cucvwfhh02r2m" path="res://shaders/deblack.gdshader" id="1_5rqcd"]
+[ext_resource type="Texture2D" uid="uid://bls0b0hpq527y" path="res://texture/animation/poet/poet_walk.png" id="2_p47ku"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_p47ku"]
+shader = ExtResource("1_5rqcd")
+shader_parameter/black_point = 0.0
+shader_parameter/white_point = 1.0
+shader_parameter/use_max_channel = true
+shader_parameter/fix_dark_edges = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_3m5b1"]
+atlas = ExtResource("2_p47ku")
+region = Rect2(0, 0, 60, 60)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_ydd8p"]
+atlas = ExtResource("2_p47ku")
+region = Rect2(60, 0, 60, 60)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_p8wju"]
+atlas = ExtResource("2_p47ku")
+region = Rect2(120, 0, 60, 60)
+
+[sub_resource type="SpriteFrames" id="SpriteFrames_12j5o"]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_3m5b1")
+}],
+"loop": 0,
+"name": &"default",
+"speed": 5.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_ydd8p")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_p8wju")
+}],
+"loop": 0,
+"name": &"move",
+"speed": 5.0
+}]
+
+[node name="Poet" type="AnimatedSprite2D" unique_id=1767715449]
+material = SubResource("ShaderMaterial_p47ku")
+position = Vector2(30, 30)
+sprite_frames = SubResource("SpriteFrames_12j5o")
+frame_progress = 1.0

@@ -1,0 +1,70 @@
+[gd_scene format=3 uid="uid://dp72f0w2m0m80"]
+
+[ext_resource type="FontFile" uid="uid://b7nsn2pqyud07" path="res://fonts/Zpix-v3.1.6.ttf" id="1_nrbya"]
+[ext_resource type="Script" uid="uid://b76ad251r8fyu" path="res://ui/debug/script/debug_console.gd" id="1_tkld6"]
+[ext_resource type="Script" uid="uid://devgshhijvi0g" path="res://ui/debug/draw_line_color.gd" id="2_dlc"]
+
+[node name="DebugConsole" type="MarginContainer" unique_id=1771268842]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/margin_top = 100
+theme_override_constants/margin_bottom = 100
+script = ExtResource("1_tkld6")
+
+[node name="VBoxContainer" type="VBoxContainer" parent="." unique_id=2013364999]
+layout_mode = 2
+
+[node name="PanelContainer" type="PanelContainer" parent="VBoxContainer" unique_id=1155716262]
+custom_minimum_size = Vector2(0, 55.54)
+layout_mode = 2
+
+[node name="HBoxContainer" type="HBoxContainer" parent="VBoxContainer/PanelContainer" unique_id=1176879677]
+layout_mode = 2
+
+[node name="title" type="RichTextLabel" parent="VBoxContainer/PanelContainer/HBoxContainer" unique_id=1841990995]
+custom_minimum_size = Vector2(1100, 40)
+layout_mode = 2
+size_flags_horizontal = 0
+size_flags_vertical = 4
+theme_override_fonts/normal_font = ExtResource("1_nrbya")
+theme_override_fonts/bold_font = ExtResource("1_nrbya")
+theme_override_fonts/bold_italics_font = ExtResource("1_nrbya")
+theme_override_fonts/italics_font = ExtResource("1_nrbya")
+theme_override_fonts/mono_font = ExtResource("1_nrbya")
+theme_override_font_sizes/normal_font_size = 30
+theme_override_font_sizes/bold_font_size = 30
+theme_override_font_sizes/bold_italics_font_size = 30
+theme_override_font_sizes/italics_font_size = 30
+theme_override_font_sizes/mono_font_size = 30
+bbcode_enabled = true
+scroll_active = false
+autowrap_mode = 0
+shortcut_keys_enabled = false
+vertical_alignment = 1
+
+[node name="HBoxContainer" type="HBoxContainer" parent="VBoxContainer/PanelContainer/HBoxContainer" unique_id=817978881]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="out" type="PanelContainer" parent="VBoxContainer" unique_id=1199504781]
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="MarginContainer" type="MarginContainer" parent="VBoxContainer/out" unique_id=1498569483]
+layout_mode = 2
+theme_override_constants/margin_left = 15
+theme_override_constants/margin_right = 15
+
+[node name="ScrollContainer" type="ScrollContainer" parent="VBoxContainer/out/MarginContainer" unique_id=654977767]
+layout_mode = 2
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+
+[node name="draw_line_color" type="Control" parent="VBoxContainer/out/MarginContainer/ScrollContainer" unique_id=1178706130]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+script = ExtResource("2_dlc")

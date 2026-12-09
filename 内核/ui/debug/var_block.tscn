@@ -1,0 +1,77 @@
+[gd_scene format=3 uid="uid://yjnptbfchswn"]
+
+[ext_resource type="Script" uid="uid://cmtrrnpfdnkbd" path="res://ui/debug/script/var_block.gd" id="1_7m3es"]
+[ext_resource type="FontFile" uid="uid://b7nsn2pqyud07" path="res://fonts/Zpix-v3.1.6.ttf" id="1_ektdu"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_7m3es"]
+bg_color = Color(0.6784314, 0.6039216, 0.023529412, 0.3137255)
+corner_radius_top_left = 3
+corner_radius_top_right = 3
+corner_radius_bottom_right = 3
+corner_radius_bottom_left = 3
+
+[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_tw2uu"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_pgvfq"]
+bg_color = Color(0.8117647, 0.8117647, 0.8117647, 0.32156864)
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_avd12"]
+bg_color = Color(0.5294118, 0.5294118, 0.5294118, 0.32941177)
+
+[node name="var_block" type="PanelContainer" unique_id=1536902354]
+custom_minimum_size = Vector2(0, 40)
+script = ExtResource("1_7m3es")
+
+[node name="ScrollContainer" type="MarginContainer" parent="." unique_id=2094506060]
+layout_mode = 2
+theme_override_constants/margin_left = 5
+theme_override_constants/margin_right = 30
+
+[node name="name" type="Label" parent="ScrollContainer" unique_id=1852511436]
+custom_minimum_size = Vector2(125, 20)
+layout_mode = 2
+size_flags_horizontal = 0
+theme_override_fonts/font = ExtResource("1_ektdu")
+text = "varname:"
+autowrap_mode = 3
+text_overrun_behavior = 5
+
+[node name="val" type="Label" parent="ScrollContainer" unique_id=327455802]
+custom_minimum_size = Vector2(100, 0)
+layout_mode = 2
+size_flags_horizontal = 8
+theme_override_fonts/font = ExtResource("1_ektdu")
+text = "val"
+horizontal_alignment = 2
+text_overrun_behavior = 5
+
+[node name="highlight" type="PanelContainer" parent="." unique_id=64400871]
+modulate = Color(1, 1, 1, 0)
+layout_mode = 2
+mouse_filter = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_7m3es")
+
+[node name="Set" type="Button" parent="." unique_id=1852187663]
+layout_mode = 2
+theme_override_styles/normal = SubResource("StyleBoxEmpty_tw2uu")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_pgvfq")
+theme_override_styles/hover = SubResource("StyleBoxFlat_avd12")
+
+[node name="Expand" type="Button" parent="." unique_id=160424517]
+layout_mode = 2
+size_flags_horizontal = 8
+theme_override_fonts/font = ExtResource("1_ektdu")
+text = "展"
+
+[node name="Label" type="Label" parent="." unique_id=1569525574]
+visible = false
+layout_mode = 2
+size_flags_horizontal = 0
+size_flags_vertical = 0
+theme_override_colors/font_color = Color(1, 1, 0, 1)
+theme_override_fonts/font = ExtResource("1_ektdu")
+theme_override_font_sizes/font_size = 10
+text = "全局变量"
+
+[connection signal="pressed" from="Set" to="." method="_on_set_pressed"]
+[connection signal="pressed" from="Expand" to="." method="_on_expand_pressed"]

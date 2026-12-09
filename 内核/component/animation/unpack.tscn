@@ -1,0 +1,6 @@
+[gd_scene format=3 uid="uid://bdi4535h2bba2"]
+
+[ext_resource type="Script" uid="uid://bn7rx33yitfxo" path="res://component/script/unpack.gd" id="1_pfk6w"]
+
+[node name="Unpack" type="Node2D" unique_id=995609242]
+script = ExtResource("1_pfk6w")

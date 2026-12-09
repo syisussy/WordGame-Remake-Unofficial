@@ -1,0 +1,74 @@
+[gd_scene format=3 uid="uid://cljjogscbtum4"]
+
+[ext_resource type="Texture2D" uid="uid://fve66uwnlyf0" path="res://texture/base/base_transparent.png" id="1_k6k3d"]
+
+[sub_resource type="Shader" id="5"]
+code = "shader_type canvas_item;
+//render_mode blend_add;
+
+uniform float pixels : hint_range(1, 60) = 30.0;
+uniform float opacity : hint_range(0, 1) = 0.0;
+
+void fragment() {
+	vec2 pixel_uv = UV;
+	pixel_uv -= mod(pixel_uv, vec2(1.0/pixels, 1.0/pixels));
+	
+	float d = 1. - length(2.0 * pixel_uv - 1.0);
+	d = max(0., d);
+	
+	COLOR = vec4(1., 1., 1., d*0.5*opacity);
+}"
+
+[sub_resource type="ShaderMaterial" id="3"]
+shader = SubResource("5")
+shader_parameter/pixels = 60.0
+shader_parameter/opacity = 0.0
+
+[sub_resource type="Animation" id="Animation_0y0oi"]
+length = 0.001
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath(".:material:shader_parameter/opacity")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+
+[sub_resource type="Animation" id="4"]
+resource_name = "loop"
+length = 2.0
+loop_mode = 1
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath(".:material:shader_parameter/opacity")
+tracks/0/interp = 2
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 1.1, 2),
+"transitions": PackedFloat32Array(1, 1, 1),
+"update": 0,
+"values": [0.0, 1.0, 0.0]
+}
+
+[sub_resource type="AnimationLibrary" id="AnimationLibrary_hcugt"]
+_data = {
+&"RESET": SubResource("Animation_0y0oi"),
+&"loop": SubResource("4")
+}
+
+[node name="loop_light" type="Sprite2D" unique_id=2021257938]
+z_index = 21
+material = SubResource("3")
+position = Vector2(30, 30)
+scale = Vector2(2, 2)
+texture = ExtResource("1_k6k3d")
+
+[node name="AnimationPlayer" type="AnimationPlayer" parent="." unique_id=1719105105]
+libraries/ = SubResource("AnimationLibrary_hcugt")
+autoplay = &"loop"

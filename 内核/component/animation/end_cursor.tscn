@@ -1,0 +1,11 @@
+[gd_scene format=3 uid="uid://bkxgx73023m1v"]
+
+[ext_resource type="Script" uid="uid://4yprc04wsgpr" path="res://component/animation/script/cursor.gd" id="1_b4x1l"]
+
+[node name="end_cursor" type="Node2D" unique_id=603411403]
+z_index = 10
+z_as_relative = false
+position = Vector2(30, 30)
+script = ExtResource("1_b4x1l")
+text = "▼"
+_float = false

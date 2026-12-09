@@ -1,0 +1,19 @@
+[gd_resource type="ShaderMaterial" format=3 uid="uid://dgd6dadckqrk8"]
+
+[ext_resource type="Shader" uid="uid://ch1b6lltjiyhb" path="res://shaders/dissolve.gdshader" id="1_ldndc"]
+
+[sub_resource type="FastNoiseLite" id="1"]
+
+[sub_resource type="NoiseTexture2D" id="2"]
+width = 256
+height = 256
+noise = SubResource("1")
+
+[resource]
+shader = ExtResource("1_ldndc")
+shader_parameter/noise_tex = SubResource("2")
+shader_parameter/time = 0.0
+shader_parameter/stagger_amount = 0.0
+shader_parameter/direction = 0.0
+shader_parameter/pixels = 60
+shader_parameter/reverse = false

@@ -1,0 +1,36 @@
+# Godot 4 编辑器缓存与导入产物（可由 Godot 重新生成）
+.godot/
+**/.godot/
+/android/
+**/android/
+
+# 截图与编辑器/工具的工作目录
+.screenshots/
+**/.screenshots/
+.workbuddy/
+**/.workbuddy/
+.trae/
+**/.trae/
+
+# 临时文件、备份、旧版本残留
+*.tmp
+_old_ui_tmp/
+_old_ui_backup.zip
+*.bak
+*~
+
+# 本地导出产物（二进制可执行/打包文件，不入库）
+*.exe
+*.pck
+*.zip
+/build/
+/dist/
+Export/
+
+# 音频资源：原版原声带受版权保护，不随开源仓库分发（本地保留）
+内核/sounds/
+
+# 系统杂项
+Thumbs.db
+desktop.ini
+.DS_Store

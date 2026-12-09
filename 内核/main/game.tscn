@@ -1,0 +1,18 @@
+[gd_scene format=3 uid="uid://dayp25ojvldt0"]
+
+[ext_resource type="Script" uid="uid://biwrevc4k7cpc" path="res://main/game.gd" id="1_game"]
+[ext_resource type="PackedScene" uid="uid://j41ip4xfj37s" path="res://component/base_map.tscn" id="2_bm"]
+
+[node name="Game" type="Node2D" unique_id=295409332]
+script = ExtResource("1_game")
+
+[node name="BaseMap" parent="." unique_id=503936914 instance=ExtResource("2_bm")]
+size = null
+plot_table = null
+unpack_table = null
+pack_table = null
+effective_arrange_table = null
+items_init_table = null
+player_init_data = null
+wait = null
+pause_player = null

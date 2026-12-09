@@ -1,0 +1,82 @@
+[gd_scene format=3 uid="uid://po8nipubipdy"]
+
+[ext_resource type="Shader" uid="uid://cucvwfhh02r2m" path="res://shaders/deblack.gdshader" id="1_7p25n"]
+[ext_resource type="Texture2D" uid="uid://dhmsqpxqhuxek" path="res://texture/animation/clock/clock.png" id="1_qvhfp"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_8bdd8"]
+shader = ExtResource("1_7p25n")
+shader_parameter/black_point = 0.0
+shader_parameter/white_point = 1.0
+shader_parameter/use_max_channel = true
+shader_parameter/fix_dark_edges = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_qvhfp"]
+atlas = ExtResource("1_qvhfp")
+region = Rect2(120, 0, 60, 60)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_7p25n"]
+atlas = ExtResource("1_qvhfp")
+region = Rect2(180, 0, 60, 60)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_8bdd8"]
+atlas = ExtResource("1_qvhfp")
+region = Rect2(240, 0, 60, 60)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_4k2l3"]
+atlas = ExtResource("1_qvhfp")
+region = Rect2(180, 0, 60, 60)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_rys62"]
+atlas = ExtResource("1_qvhfp")
+region = Rect2(120, 0, 60, 60)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_xum4u"]
+atlas = ExtResource("1_qvhfp")
+region = Rect2(60, 0, 60, 60)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_qtixu"]
+atlas = ExtResource("1_qvhfp")
+region = Rect2(0, 0, 60, 60)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_vdpx6"]
+atlas = ExtResource("1_qvhfp")
+region = Rect2(60, 0, 60, 60)
+
+[sub_resource type="SpriteFrames" id="SpriteFrames_tw2uu"]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_qvhfp")
+}, {
+"duration": 2.0,
+"texture": SubResource("AtlasTexture_7p25n")
+}, {
+"duration": 3.0,
+"texture": SubResource("AtlasTexture_8bdd8")
+}, {
+"duration": 2.0,
+"texture": SubResource("AtlasTexture_4k2l3")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_rys62")
+}, {
+"duration": 2.0,
+"texture": SubResource("AtlasTexture_xum4u")
+}, {
+"duration": 3.0,
+"texture": SubResource("AtlasTexture_qtixu")
+}, {
+"duration": 2.0,
+"texture": SubResource("AtlasTexture_vdpx6")
+}],
+"loop": 1,
+"name": &"default",
+"speed": 5.0
+}]
+
+[node name="Clock" type="AnimatedSprite2D" unique_id=1976723428]
+material = SubResource("ShaderMaterial_8bdd8")
+position = Vector2(30, 30)
+sprite_frames = SubResource("SpriteFrames_tw2uu")
+autoplay = "default"
+frame_progress = 0.6111014

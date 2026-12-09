@@ -1,0 +1,83 @@
+[gd_scene format=3 uid="uid://brpgg3rln3w1l"]
+
+[ext_resource type="Texture2D" uid="uid://dpjlodgcibdt3" path="res://texture/animation/door/door_open.png" id="1"]
+[ext_resource type="AudioStream" uid="uid://dat6intfpxkw" path="res://sounds/se/user/close_door.wav" id="2_dc80i"]
+[ext_resource type="AudioStream" uid="uid://bld0icqrep1p" path="res://sounds/se/user/open_door.wav" id="4"]
+
+[sub_resource type="Animation" id="2"]
+resource_name = "close"
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("Sprite2D:frame")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 1),
+"transitions": PackedFloat32Array(1, 1),
+"update": 0,
+"values": [29, 0]
+}
+tracks/1/type = "audio"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath("AudioStreamPlayer")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"clips": [{
+"end_offset": 0.0,
+"start_offset": 0.0,
+"stream": ExtResource("2_dc80i")
+}],
+"times": PackedFloat32Array(0)
+}
+tracks/1/use_blend = true
+
+[sub_resource type="Animation" id="3"]
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("Sprite2D:frame")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 1),
+"transitions": PackedFloat32Array(1, 1),
+"update": 0,
+"values": [0, 29]
+}
+tracks/1/type = "audio"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath("AudioStreamPlayer")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"clips": [{
+"end_offset": 0.0,
+"start_offset": 0.0,
+"stream": ExtResource("4")
+}],
+"times": PackedFloat32Array(0)
+}
+tracks/1/use_blend = true
+
+[sub_resource type="AnimationLibrary" id="AnimationLibrary_0tqng"]
+_data = {
+&"close": SubResource("2"),
+&"open": SubResource("3")
+}
+
+[node name="door_open" type="Node2D" unique_id=492810296]
+
+[node name="Sprite2D" type="Sprite2D" parent="." unique_id=1846791256]
+texture = ExtResource("1")
+centered = false
+hframes = 10
+vframes = 3
+
+[node name="AnimationPlayer" type="AnimationPlayer" parent="." unique_id=792029873]
+libraries/ = SubResource("AnimationLibrary_0tqng")
+
+[node name="AudioStreamPlayer" type="AudioStreamPlayer" parent="." unique_id=400363678]

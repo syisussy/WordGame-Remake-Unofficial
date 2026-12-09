@@ -1,0 +1,949 @@
+{
+	"se": [
+		{
+			"id": "一连串鸟叫",
+			"path": "user/se5/SE_5_52_bird_nervous",
+			"dir": false
+		},
+		{
+			"id": "从椅子上站起",
+			"path": "user/se5/SE_5_27.1_chair_show",
+			"dir": false
+		},
+		{
+			"id": "倒酒",
+			"path": "user/se3/SE_3_16_wine_glass_多給倒酒聲A",
+			"dir": false
+		},
+		{
+			"id": "光束",
+			"path": "user/se7/SE_4_4_ice_beam",
+			"dir": false
+		},
+		{
+			"id": "光线反射",
+			"path": "user/se4/SE_4_30_mirror_reflect",
+			"dir": false
+		},
+		{
+			"id": "关门",
+			"path": "user/close_door",
+			"dir": false
+		},
+		{
+			"id": "冰碎",
+			"path": "user/se5/SE_5_97_ice_crash_short",
+			"dir": false
+		},
+		{
+			"id": "冷风",
+			"path": "user/se5/SE_5_48_breeze",
+			"dir": false
+		},
+		{
+			"id": "凿刀",
+			"path": "user/se1/SE_1_26_grind",
+			"dir": false
+		},
+		{
+			"id": "剑失败删",
+			"path": "sword/fail/",
+			"dir": true
+		},
+		{
+			"id": "剑成功删",
+			"path": "sword/swing/",
+			"dir": true
+		},
+		{
+			"id": "史莱姆变酸",
+			"path": "user/slime_tranform_1",
+			"dir": false
+		},
+		{
+			"id": "史莱姆死亡",
+			"path": "user/slime_vanish/",
+			"dir": true
+		},
+		{
+			"id": "史莱姆移动1",
+			"path": "user/slime_move/",
+			"dir": true
+		},
+		{
+			"id": "史莱姆移动2",
+			"path": "user/se2/slime_move/",
+			"dir": true
+		},
+		{
+			"id": "史莱姆被打",
+			"path": "user/slime_hit/",
+			"dir": true
+		},
+		{
+			"id": "史莱姆被踩",
+			"path": "user/se2/SE_2_6_slime_dead_B",
+			"dir": false
+		},
+		{
+			"id": "咬",
+			"path": "user/se2/eat/SE_2_52_eat咬",
+			"dir": false
+		},
+		{
+			"id": "咽口水",
+			"path": "user/se2/eat/SE_2_52_eat吞",
+			"dir": false
+		},
+		{
+			"id": "喝水",
+			"path": "user/se3/SE_3_16.1_wine_glass_drink",
+			"dir": false
+		},
+		{
+			"id": "土壤迸裂",
+			"path": "user/se2/word_crash/",
+			"dir": true
+		},
+		{
+			"id": "壁炉",
+			"path": "user/se1/SE_1_7_fireplace_loop中",
+			"dir": false
+		},
+		{
+			"id": "大风吹过",
+			"path": "user/se4/SE_4_40_leaf_windy",
+			"dir": false
+		},
+		{
+			"id": "头盔落地",
+			"path": "user/se4/SE_4_32_helmet_drop_D",
+			"dir": false
+		},
+		{
+			"id": "安全开关弹回",
+			"path": "user/se7/SE_4_15_button_return",
+			"dir": false
+		},
+		{
+			"id": "展翅飞翔",
+			"path": "user/se7/SE_4_25_word_wing 單次上飛振翅聲",
+			"dir": false
+		},
+		{
+			"id": "岩石破裂",
+			"path": "user/rock_break_1",
+			"dir": false
+		},
+		{
+			"id": "岩石破裂掉落",
+			"path": "user/rock_break_drop_1",
+			"dir": false
+		},
+		{
+			"id": "巨人挥拳",
+			"path": "user/se4/SE_4_58_giant_punch",
+			"dir": false
+		},
+		{
+			"id": "巨人步伐",
+			"path": "user/giant_step/",
+			"dir": true
+		},
+		{
+			"id": "巨人离开",
+			"path": "user/se4/SE_4_61_giant_step",
+			"dir": false
+		},
+		{
+			"id": "巨人踩踏",
+			"path": "user/se3/SE_3_29_giant_walk_踏踩正常版A",
+			"dir": false
+		},
+		{
+			"id": "巨物落地",
+			"path": "user/se3/smash_ground/",
+			"dir": true
+		},
+		{
+			"id": "废墟恢复",
+			"path": "user/house_recover",
+			"dir": false
+		},
+		{
+			"id": "开关",
+			"path": "user/switch/",
+			"dir": true
+		},
+		{
+			"id": "开门",
+			"path": "user/open_door",
+			"dir": false
+		},
+		{
+			"id": "心智打字机确认",
+			"path": "user/SE_4_3_light_box_C",
+			"dir": false
+		},
+		{
+			"id": "忽然闪过1",
+			"path": "user/se5/SE_5_47_wood_swing",
+			"dir": false
+		},
+		{
+			"id": "忽然闪过2",
+			"path": "user/se5/SE_5_57_wind",
+			"dir": false
+		},
+		{
+			"id": "手套拉",
+			"path": "dulr/pull/move/",
+			"dir": true
+		},
+		{
+			"id": "手套推",
+			"path": "dulr/push/",
+			"dir": true
+		},
+		{
+			"id": "打字机确认",
+			"path": "system/typerwriter_return",
+			"dir": false
+		},
+		{
+			"id": "扔纸团",
+			"path": "user/power/",
+			"dir": true
+		},
+		{
+			"id": "拆桥",
+			"path": "user/se4/SE_4_42_block_break",
+			"dir": false
+		},
+		{
+			"id": "拿取玻璃瓶",
+			"path": "user/glass_bottle_hold/",
+			"dir": true
+		},
+		{
+			"id": "按下安全开关",
+			"path": "user/se7/SE_4_13_button_push",
+			"dir": false
+		},
+		{
+			"id": "掀起地毯",
+			"path": "user/se5/SE_5_27_carpet_show",
+			"dir": false
+		},
+		{
+			"id": "接住玻璃瓶",
+			"path": "user/glass_bottle_pick_1",
+			"dir": false
+		},
+		{
+			"id": "推动桌子",
+			"path": "user/se5/SE_5_28_table_show",
+			"dir": false
+		},
+		{
+			"id": "搭桥",
+			"path": "user/se4/SE_4_41_block_build",
+			"dir": false
+		},
+		{
+			"id": "撕开地毯",
+			"path": "user/se5/SE_5_39_carpet_tear",
+			"dir": false
+		},
+		{
+			"id": "撕碎",
+			"path": "user/se4/word_tearing/",
+			"dir": true
+		},
+		{
+			"id": "擦除",
+			"path": "user/se7/SE_4_20_word_reveal",
+			"dir": false
+		},
+		{
+			"id": "收起钥匙串",
+			"path": "user/se5/SE_5_44_key_put",
+			"dir": false
+		},
+		{
+			"id": "放置玻璃瓶",
+			"path": "user/se5/SE_5_30_vase_put",
+			"dir": false
+		},
+		{
+			"id": "教堂头骨变化",
+			"path": "user/se3/SE_3_38_bone_transform",
+			"dir": false
+		},
+		{
+			"id": "教堂头骨消失",
+			"path": "user/se3/SE_3_39_bone_break",
+			"dir": false
+		},
+		{
+			"id": "教堂头骨碎裂",
+			"path": "user/se3/SE_3_34_bone_crack",
+			"dir": false
+		},
+		{
+			"id": "最后的四目头盔",
+			"path": "user/se7/SE_4_33_dragon_tear",
+			"dir": false
+		},
+		{
+			"id": "最后的杜尔手套",
+			"path": "user/se7/SE_4_34_dragon_zip",
+			"dir": false
+		},
+		{
+			"id": "最后的贝克思贝斯之剑",
+			"path": "user/se7/SE_4_35_dragon_slash 素材1",
+			"dir": false
+		},
+		{
+			"id": "机关打开",
+			"path": "user/se5/SE_5_6_iron_gate_change_B",
+			"dir": false
+		},
+		{
+			"id": "机关旋转",
+			"path": "user/se4/key_rotate/",
+			"dir": true
+		},
+		{
+			"id": "机关解锁",
+			"path": "user/se4/key_unlock/",
+			"dir": true
+		},
+		{
+			"id": "棘轮",
+			"path": "user/se1/SE_1_27_gear",
+			"dir": false
+		},
+		{
+			"id": "火焰燃烧",
+			"path": "user/se5/SE_5_33_table_burn",
+			"dir": false
+		},
+		{
+			"id": "点火",
+			"path": "user/se5/SE_5_32_match_lit",
+			"dir": false
+		},
+		{
+			"id": "狗叫1",
+			"path": "user/dog_bark/",
+			"dir": true
+		},
+		{
+			"id": "玩家死亡",
+			"path": "system/switch2",
+			"dir": false
+		},
+		{
+			"id": "玻璃瓶翻倒",
+			"path": "user/se3/SE_3_15_wine_glass_put",
+			"dir": false
+		},
+		{
+			"id": "玻璃瓶落地",
+			"path": "user/se5/SE_5_37_glass_bottle_fall",
+			"dir": false
+		},
+		{
+			"id": "玻璃碎裂",
+			"path": "user/se4/SE_4_28_glass_break",
+			"dir": false
+		},
+		{
+			"id": "石化",
+			"path": "user/se2/stonelize/",
+			"dir": true
+		},
+		{
+			"id": "石头敲击",
+			"path": "user/se5/SE_5_29_rock_put",
+			"dir": false
+		},
+		{
+			"id": "石子落下",
+			"path": "user/se4/SE_4_26_rock_drop_敲頭",
+			"dir": false
+		},
+		{
+			"id": "石门推动",
+			"path": "user/se4/door_stone/",
+			"dir": true
+		},
+		{
+			"id": "磁带倒转",
+			"path": "system/twist_long_1",
+			"dir": false
+		},
+		{
+			"id": "穿戴锁链甲",
+			"path": "user/se5/SE_5_31_armor_put",
+			"dir": false
+		},
+		{
+			"id": "纸张飞散",
+			"path": "user/se7/word_away/",
+			"dir": true
+		},
+		{
+			"id": "纽扣落地",
+			"path": "user/se5/button_fall/",
+			"dir": true
+		},
+		{
+			"id": "结冰1",
+			"path": "user/se4/SE_4_ice_crack_1",
+			"dir": false
+		},
+		{
+			"id": "结冰2",
+			"path": "user/se5/SE_5_3_ice_gather",
+			"dir": false
+		},
+		{
+			"id": "群众欢呼",
+			"path": "user/se3/SE_3_57_crowd_yell",
+			"dir": false
+		},
+		{
+			"id": "翻找",
+			"path": "user/se3/SE_3_16_wine_glass_slide",
+			"dir": false
+		},
+		{
+			"id": "翻页",
+			"path": "user/book_page/",
+			"dir": true
+		},
+		{
+			"id": "菜单点击",
+			"path": "user/menu_click",
+			"dir": false
+		},
+		{
+			"id": "落水",
+			"path": "user/se4/SE_4_43_water_fall_in",
+			"dir": false
+		},
+		{
+			"id": "蛇妖叫",
+			"path": "user/se2/snake_hiss/",
+			"dir": true
+		},
+		{
+			"id": "蛇妖媚眼",
+			"path": "user/se2/wink/",
+			"dir": true
+		},
+		{
+			"id": "解锁",
+			"path": "user/lock_unlock_1",
+			"dir": false
+		},
+		{
+			"id": "轻系统确认",
+			"path": "system/typerwriter_feedpaper_1",
+			"dir": false
+		},
+		{
+			"id": "重系统确认",
+			"path": "system/typerwriter_feedpaper_2",
+			"dir": false
+		},
+		{
+			"id": "钟",
+			"path": "user/se1/SE_1_8_clock_ticktock_loop中",
+			"dir": false
+		},
+		{
+			"id": "钥匙抖动",
+			"path": "user/se4/SE_4_10_key_take",
+			"dir": false
+		},
+		{
+			"id": "钥匙插入",
+			"path": "user/se4/SE_4_14_key_insert",
+			"dir": false
+		},
+		{
+			"id": "铁锤",
+			"path": "user/se1/SE_1_25_hammer_hit",
+			"dir": false
+		},
+		{
+			"id": "铃",
+			"path": "user/se1/SE_1_19_bell_loud",
+			"dir": false
+		},
+		{
+			"id": "锁门",
+			"path": "user/lock_door",
+			"dir": false
+		},
+		{
+			"id": "错误乱码1",
+			"path": "user/se7/SE_4_37_word_glitch 素材1",
+			"dir": false
+		},
+		{
+			"id": "错误乱码2",
+			"path": "user/se7/SE_4_37_word_glitch 素材2",
+			"dir": false
+		},
+		{
+			"id": "错误乱码3",
+			"path": "user/se7/SE_4_37_word_glitch",
+			"dir": false
+		},
+		{
+			"id": "镜面反射1",
+			"path": "user/se5/SE_5_79_canvas_paint_A",
+			"dir": false
+		},
+		{
+			"id": "镜面反射2",
+			"path": "user/se5/SE_5_79_canvas_paint_B",
+			"dir": false
+		},
+		{
+			"id": "飞速气流声",
+			"path": "user/se7/SE_4_28_air_passing_C",
+			"dir": false
+		},
+		{
+			"id": "魑魅魍魉",
+			"path": "user/se7/SE_4_7_monster",
+			"dir": false
+		},
+		{
+			"id": "魔龙坠落",
+			"path": "user/se7/SE_4_9.2_dragon_breath 巨龍降落加入機械感",
+			"dir": false
+		},
+		{
+			"id": "魔龙振翅",
+			"path": "user/se7/SE_4_9.1_dragon_near",
+			"dir": false
+		},
+		{
+			"id": "魔龙死亡",
+			"path": "user/se7/SE_4_35.1_dragon_vanish",
+			"dir": false
+		},
+		{
+			"id": "鸟叫1",
+			"path": "user/bird/",
+			"dir": true
+		},
+		{
+			"id": "鸟叫2",
+			"path": "user/se5/bird_short/",
+			"dir": true
+		},
+		{
+			"id": "鹅叫",
+			"path": "user/se4/goose/",
+			"dir": true
+		},
+		{
+			"id": "黑洞吸入",
+			"path": "user/se7/SE_4_18_word_away_C",
+			"dir": false
+		},
+		{
+			"id": "龙叫",
+			"path": "user/se3/SE_3_49_dragon",
+			"dir": false
+		},
+		{
+			"id": "龙吼",
+			"path": "user/se7/SE_3_49_dragon_kill",
+			"dir": false
+		}
+	],
+	"bgm": [
+		{
+			"id": "三幅画的碎片",
+			"path": "ch5/BGM_5_73_hallway_AB",
+			"dir": false
+		},
+		{
+			"id": "三幅畫的碎片",
+			"path": "ch5/BGM_5_73_hallway_AB",
+			"dir": false
+		},
+		{
+			"id": "不小心丟失了時間的世界",
+			"path": "ch5/BGM_5_67_princess",
+			"dir": false
+		},
+		{
+			"id": "不小心丢失了时间的世界",
+			"path": "ch5/BGM_5_67_princess",
+			"dir": false
+		},
+		{
+			"id": "什么都无法舍弃的人_注定什么都改变不了",
+			"path": "ch4/BGM_4_62_castle_ahead",
+			"dir": false
+		},
+		{
+			"id": "什麼都無法捨棄的人_注定什麼都改變不了",
+			"path": "ch4/BGM_4_62_castle_ahead",
+			"dir": false
+		},
+		{
+			"id": "仰望双头巨人",
+			"path": "ch4/BGM_4_49_giant_AB",
+			"dir": false
+		},
+		{
+			"id": "仰望雙頭巨人",
+			"path": "ch4/BGM_4_49_giant_AB",
+			"dir": false
+		},
+		{
+			"id": "你喜欢这个故事吗",
+			"path": "ch8/BGM_4_12_princess",
+			"dir": false
+		},
+		{
+			"id": "你喜歡這個故事嗎",
+			"path": "ch8/BGM_4_12_princess",
+			"dir": false
+		},
+		{
+			"id": "你是我在等待的那一个_人",
+			"path": "ch6/BGM_6_4_princess_message_AB",
+			"dir": false
+		},
+		{
+			"id": "你是我在等待的那一個_人",
+			"path": "ch6/BGM_6_4_princess_message_AB",
+			"dir": false
+		},
+		{
+			"id": "再生父母之塔",
+			"path": "ch1/BGM_1_33_holy_tower",
+			"dir": false
+		},
+		{
+			"id": "別緊張_沒人認識勇者",
+			"path": "ch4/BGM_4_2_outpost_outside",
+			"dir": false
+		},
+		{
+			"id": "别紧张_没人认识勇者",
+			"path": "ch4/BGM_4_2_outpost_outside",
+			"dir": false
+		},
+		{
+			"id": "勇者之村",
+			"path": "ch3/BGM_3_11_herotown_peace_AB",
+			"dir": false
+		},
+		{
+			"id": "告別詩人",
+			"path": "ch6/BGM_6_7_farewell",
+			"dir": false
+		},
+		{
+			"id": "告别诗人",
+			"path": "ch6/BGM_6_7_farewell",
+			"dir": false
+		},
+		{
+			"id": "大家都叫我“八天的”",
+			"path": "ch3/BGM_3_13_bar",
+			"dir": false
+		},
+		{
+			"id": "平行世界",
+			"path": "world/002_wgwUI",
+			"dir": false
+		},
+		{
+			"id": "我去",
+			"path": "ch1/BGM_1_31_faith_AB",
+			"dir": false
+		},
+		{
+			"id": "我在騙誰呢",
+			"path": "ch8/BGM_4_1_mindtyper",
+			"dir": false
+		},
+		{
+			"id": "我在骗谁呢",
+			"path": "ch8/BGM_4_1_mindtyper",
+			"dir": false
+		},
+		{
+			"id": "我的房間",
+			"path": "ch1/BGM_1_1_room1",
+			"dir": false
+		},
+		{
+			"id": "我的房间",
+			"path": "ch1/BGM_1_1_room1",
+			"dir": false
+		},
+		{
+			"id": "我睁开眼睛",
+			"path": "ch8/BGM_4_6_Room_PitchRev",
+			"dir": false
+		},
+		{
+			"id": "我睜開眼睛",
+			"path": "ch8/BGM_4_6_Room_PitchRev",
+			"dir": false
+		},
+		{
+			"id": "所謂聖器_絕非唾手可得",
+			"path": "ch2/BGM_2_20_cave_sword_AB",
+			"dir": false
+		},
+		{
+			"id": "所谓圣器_绝非唾手可得",
+			"path": "ch2/BGM_2_20_cave_sword_AB",
+			"dir": false
+		},
+		{
+			"id": "抵达魔龙城",
+			"path": "ch5/BGM_5_4_castle_gate_look_castle_AB",
+			"dir": false
+		},
+		{
+			"id": "抵達魔龍城",
+			"path": "ch5/BGM_5_4_castle_gate_look_castle_AB",
+			"dir": false
+		},
+		{
+			"id": "文字游戏世界",
+			"path": "world/001_wgwTitle",
+			"dir": false
+		},
+		{
+			"id": "文字遊戲世界",
+			"path": "world/001_wgwTitle",
+			"dir": false
+		},
+		{
+			"id": "无能为力的颜色",
+			"path": "ch4/BGM_4_19_outpost",
+			"dir": false
+		},
+		{
+			"id": "无言之境",
+			"path": "ch7/BGM_4_20_1_no_word_drone",
+			"dir": false
+		},
+		{
+			"id": "曲折",
+			"path": "ch2/BGM_2_18_cave",
+			"dir": false
+		},
+		{
+			"id": "最后再以失败迎来终章",
+			"path": "ch6/BGM_6_2_worst_ending",
+			"dir": false
+		},
+		{
+			"id": "最後再以失敗迎來終章",
+			"path": "ch6/BGM_6_2_worst_ending",
+			"dir": false
+		},
+		{
+			"id": "机会已然消失",
+			"path": "ch5/BGM_5_95_dragon_first_BB",
+			"dir": false
+		},
+		{
+			"id": "标题曲",
+			"path": "ch1/BGM_title",
+			"dir": false
+		},
+		{
+			"id": "標題曲",
+			"path": "ch1/BGM_title",
+			"dir": false
+		},
+		{
+			"id": "機會已然消失",
+			"path": "ch5/BGM_5_95_dragon_first_BB",
+			"dir": false
+		},
+		{
+			"id": "添譜來堂",
+			"path": "ch3/BGM_3_43_template_AB",
+			"dir": false
+		},
+		{
+			"id": "添谱来堂",
+			"path": "ch3/BGM_3_43_template_AB",
+			"dir": false
+		},
+		{
+			"id": "点亮克里皮小铺",
+			"path": "ch1/BGM_1_17_shop",
+			"dir": false
+		},
+		{
+			"id": "無能為力的顏色",
+			"path": "ch4/BGM_4_19_outpost",
+			"dir": false
+		},
+		{
+			"id": "無言之境",
+			"path": "ch7/BGM_4_20_1_no_word_drone",
+			"dir": false
+		},
+		{
+			"id": "甦醒的庫爾提",
+			"path": "ch2/BGM_2_50_qwerty_happy",
+			"dir": false
+		},
+		{
+			"id": "石头_墨水_木条和羽毛",
+			"path": "ch5/BGM_5_26_liveing_room_3",
+			"dir": false
+		},
+		{
+			"id": "石頭_墨水_木條和羽毛",
+			"path": "ch5/BGM_5_26_liveing_room_3",
+			"dir": false
+		},
+		{
+			"id": "碎片",
+			"path": "ch4/BGM_4_61.1_giant_2_AB",
+			"dir": false
+		},
+		{
+			"id": "結局將被寫下",
+			"path": "ch1/BGM_1_32_intro",
+			"dir": false
+		},
+		{
+			"id": "结局将被写下",
+			"path": "ch1/BGM_1_32_intro",
+			"dir": false
+		},
+		{
+			"id": "美好的克里皮",
+			"path": "ch1/BGM_1_10_rookie_village_AB",
+			"dir": false
+		},
+		{
+			"id": "肃穆的人骨教堂",
+			"path": "ch3/BGM_3_32.1_bone",
+			"dir": false
+		},
+		{
+			"id": "肅穆的人骨教堂",
+			"path": "ch3/BGM_3_32.1_bone",
+			"dir": false
+		},
+		{
+			"id": "苏醒的库尔提",
+			"path": "ch2/BGM_2_50_qwerty_happy",
+			"dir": false
+		},
+		{
+			"id": "詭異的庫爾提",
+			"path": "ch2/BGM_2_7_qwerty_sad",
+			"dir": false
+		},
+		{
+			"id": "诡异的库尔提",
+			"path": "ch2/BGM_2_7_qwerty_sad",
+			"dir": false
+		},
+		{
+			"id": "踏上旅途_由我拯救公主",
+			"path": "ch3/BGM_3_64_hero_road_D",
+			"dir": false
+		},
+		{
+			"id": "魔龍的終焉",
+			"path": "ch7/BGM_4_32_dragon_kill_AB",
+			"dir": false
+		},
+		{
+			"id": "魔龙的终焉",
+			"path": "ch7/BGM_4_32_dragon_kill_AB",
+			"dir": false
+		},
+		{
+			"id": "點亮克里皮小鋪",
+			"path": "ch1/BGM_1_17_shop",
+			"dir": false
+		}
+	],
+	"animations": [
+		{
+			"id": "关门",
+			"path": "door.close"
+		},
+		{
+			"id": "冰融化",
+			"path": "ice_melt"
+		},
+		{
+			"id": "喝酒",
+			"path": "wine.wine_drink"
+		},
+		{
+			"id": "开门",
+			"path": "door.open"
+		},
+		{
+			"id": "移动酒",
+			"path": "wine.wine_move"
+		},
+		{
+			"id": "移動酒",
+			"path": "wine.wine_move"
+		},
+		{
+			"id": "装酒",
+			"path": "wine.pouring_wine"
+		},
+		{
+			"id": "裝酒",
+			"path": "wine.pouring_wine"
+		},
+		{
+			"id": "解鎖門",
+			"path": "door.unlock"
+		},
+		{
+			"id": "解锁门",
+			"path": "door.unlock"
+		},
+		{
+			"id": "鎖門",
+			"path": "door.lock"
+		},
+		{
+			"id": "锁门",
+			"path": "door.lock"
+		},
+		{
+			"id": "開門",
+			"path": "door.open"
+		},
+		{
+			"id": "關門",
+			"path": "door.close"
+		}
+	]
+}

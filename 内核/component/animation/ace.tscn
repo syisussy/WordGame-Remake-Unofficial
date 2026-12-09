@@ -1,0 +1,53 @@
+[gd_scene format=3 uid="uid://qnpdciw1ds5m"]
+
+[ext_resource type="Shader" uid="uid://cucvwfhh02r2m" path="res://shaders/deblack.gdshader" id="1_jlfx3"]
+[ext_resource type="Texture2D" uid="uid://1msxbshyklwx" path="res://texture/animation/ace/ace_walk.png" id="1_txk5g"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_1678m"]
+shader = ExtResource("1_jlfx3")
+shader_parameter/black_point = 0.0
+shader_parameter/white_point = 1.0
+shader_parameter/use_max_channel = true
+shader_parameter/fix_dark_edges = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_jlfx3"]
+atlas = ExtResource("1_txk5g")
+region = Rect2(0, 0, 60, 60)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_fdny5"]
+atlas = ExtResource("1_txk5g")
+region = Rect2(60, 0, 60, 60)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_08tu8"]
+atlas = ExtResource("1_txk5g")
+region = Rect2(120, 0, 60, 60)
+
+[sub_resource type="SpriteFrames" id="SpriteFrames_12j5o"]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_jlfx3")
+}],
+"loop": 0,
+"name": &"default",
+"speed": 5.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_fdny5")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_08tu8")
+}],
+"loop": 0,
+"name": &"move",
+"speed": 5.0
+}]
+
+[node name="Ace" type="AnimatedSprite2D" unique_id=1523321237]
+material = SubResource("ShaderMaterial_1678m")
+position = Vector2(30, 30)
+sprite_frames = SubResource("SpriteFrames_12j5o")
+animation = &"move"
+frame = 1
+frame_progress = 1.0
