@@ -1,5 +1,6 @@
 class_name TypewriterPreview
 extends RefCounted
+const VariantLenientParser = preload('res://editor/variant_lenient.gd')
 ## 代码编辑器断点检查：把一条指令解析成「它造成的结果」。
 ## 目前实现 type（打字机）预览，语义逐条对齐内核 typewriter.gd：
 ##   & / 换行 = 另起一行；＿ = 空位（不落字，占一格）；` = 实心块；
@@ -156,7 +157,7 @@ static func _args_of(statement: String, vars: Dictionary) -> Array:
 		var raw := str(part).strip_edges()
 		if raw.is_empty():
 			continue
-		var value = str_to_var(raw)
+		var value = VariantLenientParser.parse(raw)
 		if value == null and _is_identifier(raw) and vars.has(raw):
 			value = vars[raw]
 		elif value == null and raw.begins_with('&'):
@@ -234,7 +235,7 @@ static func _dict_argument(statement: String, vars: Dictionary, used: Array) -> 
 	return {}
 
 ## 从语句里抠出第一个完整字典（type 的参数字典）。
-## 整体先走 str_to_var；失败（含变量名）时逐字段解析：
+## 整体先走宽松解析（兼容内核/原版数据的单引号）；失败（含变量名）时逐字段解析：
 ## 值位置上的裸标识符按 vars 里的字面值替换，支持 {"text": msg} 这种内核合法写法。
 static func _extract_dict(statement: String, vars: Dictionary, used: Array) -> Dictionary:
 	var start := statement.find('{')
@@ -243,7 +244,7 @@ static func _extract_dict(statement: String, vars: Dictionary, used: Array) -> D
 	var close := _scan_pair(statement, start, '{', '}')
 	if close < 0:
 		return {}
-	var parsed = str_to_var(statement.substr(start, close - start + 1))
+	var parsed = VariantLenientParser.parse(statement.substr(start, close - start + 1))
 	if parsed is Dictionary:
 		return parsed
 	var body := statement.substr(start + 1, close - start - 1)
@@ -258,7 +259,7 @@ static func _extract_dict(statement: String, vars: Dictionary, used: Array) -> D
 		if key.is_empty():
 			continue
 		var raw_value := str(pair).substr(colon + 1).strip_edges()
-		var value = str_to_var(raw_value)
+		var value = VariantLenientParser.parse(raw_value)
 		if value == null and _is_identifier(raw_value) and vars.has(raw_value):
 			value = vars[raw_value]
 			if not used.has(raw_value):
@@ -323,7 +324,7 @@ static func _find_top_level(text: String, needle: String) -> int:
 	return -1
 
 static func _parse_key(raw: String) -> String:
-	var parsed = str_to_var(raw)
+	var parsed = VariantLenientParser.parse(raw)
 	if parsed is String:
 		return parsed
 	return raw.trim_prefix('"').trim_suffix('"').trim_prefix("'").trim_suffix("'")
@@ -363,7 +364,7 @@ static func _scan_pair(raw: String, start: int, open_ch: String, close_ch: Strin
 # ---------- 令牌与排版 ----------
 
 ## 与内核 _parse_tokens 一致：{...} 以引号开头 = 行内字典，否则物件名；
-## <...> = 标签；& / 换行 = 换行；| = 停顿；其余逐字。
+## <...> = 标签；& / 换行 = 换行；| = 停顿；Ｍ = {player:not_typed}；其余逐字。
 static func _parse_tokens(raw: String) -> Array:
 	var result: Array = []
 	var i := 0
@@ -377,11 +378,15 @@ static func _parse_tokens(raw: String) -> Array:
 				continue
 			var inner := raw.substr(i + 1, close - i - 1).strip_edges()
 			if inner.begins_with('"') or inner.begins_with("'"):
-				var spec = str_to_var('{' + inner + '}')
-				if spec is Dictionary:
+				var spec := VariantLenientParser.parse_dict(inner)
+				if not spec.is_empty():
 					result.append({'t': 'inline', 'spec': spec})
 			else:
-				result.append({'t': 'item_ref', 'name': inner})
+				# 与内核一致：{player:not_typed} 的后缀只控制 _typed，节点名仍是 player。
+				var colon := inner.rfind(':')
+				var opt_out := colon > 0 and inner.substr(colon + 1).strip_edges() == 'not_typed'
+				var ref_name := inner.substr(0, colon).strip_edges() if opt_out else inner
+				result.append({'t': 'item_ref', 'name': ref_name})
 			i = close + 1
 			continue
 		if ch == '<':
@@ -397,7 +402,9 @@ static func _parse_tokens(raw: String) -> Array:
 				result.append({'t': 'label_open'})
 			i = close + 1
 			continue
-		if ch == '\n' or ch == '&':
+		if ch == 'Ｍ':
+			result.append({'t': 'item_ref', 'name': 'player'})
+		elif ch == '\n' or ch == '&':
 			result.append({'t': 'newline'})
 		elif ch == '|':
 			result.append({'t': 'pause'})

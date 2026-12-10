@@ -3,6 +3,8 @@ extends RefCounted
 ## 内核 command_list 的可往返积木模型。
 ## 普通块：{kind:'cmd', op, args:[{mode, value}]}；内联块：{kind:'asm', source}。
 
+const VariantLenientParser = preload('res://editor/variant_lenient.gd')
+
 const TRIGGERS: Array[String] = ['on_start', 'on_touch', 'on_check', 'on_call']
 const TRIGGER_LABELS: Dictionary = {
 	'on_start': '游戏开始', 'on_touch': '玩家触碰',
@@ -864,13 +866,9 @@ static func _parse_move_event(text: String) -> Dictionary:
 	return {}
 
 static func _json_parse(text: String) -> Variant:
-	var json := JSON.new()
-	if json.parse(text) == OK:
-		return json.data
-	# 内核参数走 Variant 语法（str_to_var），支持单引号字符串；
-	# JSON 只认双引号，解析失败时回退，让 {'text': '你好'} 这类写法也能识别为字面量。
-	var variant = str_to_var(text)
-	return variant if variant != null else null
+	# JSON 只认双引号；内核数据是 Python repr（单引号），交给宽松解析兜底。
+	# 这样 {'text': '你好'} 这类写法也能识别为字面量。
+	return VariantLenientParser.parse(text)
 
 static func _is_number(value: Variant) -> bool:
 	return value is int or value is float

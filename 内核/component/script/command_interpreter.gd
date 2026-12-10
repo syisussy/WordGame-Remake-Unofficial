@@ -538,7 +538,7 @@ const command_args_num: Dictionary = {
 	'command_gvar': 2,
 	'command_tp': 2,
 	'command_type': 1,
-	'command_clear_type': 1,
+	'command_clear_type': [0, 1],
 	'command_print': 1,
 	'command_return': [0, 1],
 	'command_call': [1, 2],
@@ -580,6 +580,8 @@ const command_args_num: Dictionary = {
 	'command_set_color': 2,
 	'command_set_opacity': 2,
 	'command_set_collider': 2,
+	'command_set_text': 2,
+	'command_get_text': 1,
 	'command_fade': 3,
 	'command_int': 2,
 	'command_float': 2,
@@ -601,14 +603,15 @@ const command_args_num: Dictionary = {
 	'command_dissolve': [1, 2],
 	'command_shake': 3,
 	'command_del_item': 1,
-	'command_all_item': 2,
+	'command_all_item': [1, 2],
 	'command_get_pos': 2,
 	'command_get_color': 2,
 	'command_get_opacity': 2,
 	'command_gradient': 3,
 	'command_randi': 3,
 	'command_randf': 3,
-	'command_create_item': [1, 4],
+	'command_new_item': [1, 4],
+	'command_copy_item': [2, 5],
 	'command_tween': [1, 3],
 	'command_stop_tween': 1,
 	'command_goto': [2, 4],
@@ -620,22 +623,23 @@ const command_args_num: Dictionary = {
 	'command_stop_move': 1,
 	'command_get_item': 2,
 	'command_play_animation': 2,
-	'command_play_se': 2,
+	'command_play_se': [1, 2],
 	'command_play_bgm': [1, 2],
 	'command_play_user_se': [1, 2],
 	'command_play_user_bgm': [1, 2],
 	'command_play_user_animation': [1, 2],
 	'command_switch_map': [1, 3],
-	'command_camera_move': [2, 3],
+	'command_camera_move': [1, 2],
 	'command_camera_zoom': [1, 2],
 	'command_camera_follow': 1,
 	'command_save': 0,
 	'command_load': 0,
+	'command_has_save': 1,
 	'command_clear_save': [0, 1],
 	'command_fade_in_bgm': [1, 2],
 	'command_fade_out_bgm': 1,
 	'command_stop_bgm': 0,
-	'command_boom': 1,
+	'command_boom': 2,
 	'command_set_level_id': 1,
 	'command_int3': 0,
 	'command_get_tick': 1,
@@ -644,18 +648,15 @@ const command_args_num: Dictionary = {
 	'command_de_loop_light': 1,
 	'command_pause': 2,
 	'command_event_end_hint': 1,
-	'command_off_save': 0,
-	'command_on_save': 0,
 	'command_off_load': 0,
 	'command_on_load': 0,
-	'command_save_gvar': 0,
-	'command_load_gvar': 0,
 	'command_single_process': 1,
 	'command_stop_single_process': 0,
-	'command_item_text': 3,
-	'command_get_text': 2,
+	'command_get_item_char': 3,
+	'command_get_char': 2,
 	'command_instance_valid': 2,
-	'command_mask': 2
+	'command_mask': 2,
+	'command_iteration_list': 2,
 }
 
 ## 中文指令对照表：中文名 -> 英文指令名（不带 command_ 前缀）。
@@ -670,6 +671,7 @@ const command_name_cn: Dictionary = {
 	'结束': 'end',
 	'条件循环': 'while',
 	'为计数循环': 'for',
+	'遍历': 'for_in',
 	'定义函数': 'func',
 	'跳出': 'break',
 	'重来': 'continue',
@@ -686,6 +688,8 @@ const command_name_cn: Dictionary = {
 	'全局变量': 'gvar',
 	'设置属性': 'set_data',
 	'读取属性': 'get_data',
+	'设置字面': 'set_text',
+	'读取字面': 'get_text',
 	'转整数': 'int',
 	'转浮点': 'float',
 	'转字符串': 'str',
@@ -733,7 +737,8 @@ const command_name_cn: Dictionary = {
 	'铃铛震颤': 'shake',
 	'爆炸': 'boom',
 	# —— 物件增删与查询 ——
-	'创建物件': 'create_item',
+	'创建物件': 'new_item',
+	'复制物件': 'copy_item',
 	'删除物件': 'del_item',
 	'斩除器': 'cut',
 	'淡出删除': 'fade_out',
@@ -748,6 +753,8 @@ const command_name_cn: Dictionary = {
 	'获取颜色属性': 'get_color',
 	'获取不透明度': 'get_opacity',
 	'获取朝向属性': 'get_face',
+	'获取物件坐标字面': 'get_item_char',
+	'获取地图坐标字面': 'get_char',
 	'在运行吗': 'running',
 	# —— 拆字/合字规则表 ——
 	'添加拆字规则': 'set_split_rule',
@@ -795,6 +802,7 @@ const command_name_cn: Dictionary = {
 	# —— 存档 / 地图 / 摄像机 / 杂项 ——
 	'保存': 'save',
 	'读档': 'load',
+	'检查存档': 'has_save',
 	'清除存档': 'clear_save',
 	'切换地图': 'switch_map',
 	'设置关卡id': 'set_level_id',
@@ -808,18 +816,12 @@ const command_name_cn: Dictionary = {
 	'循环灯': 'loop_light',
 	'取消循环灯': 'de_loop_light',
 	'暂停': 'pause',
-	'关闭自动保存': 'off_save',
-	'开启自动保存': 'on_save',
 	'禁止读档': 'off_load',
 	'允许读档': 'on_load',
-	'保存全局变量': 'save_gvar',
-	'读取全局变量': 'load_gvar',
 	'陷入单进程': 'single_process',
 	'停止单进程': 'stop_single_process',
-	'获取物件字面': 'item_text',
-	'获取字面': 'get_text',
 	'检查对象': 'instance_valid',
-	'遮罩': 'mask'
+	'遮罩': 'mask',
 }
 
 ## 外置用户动画载体脚本（play_user_animation 动态创建 Sprite2D 用）
@@ -887,6 +889,28 @@ func command_if_jmp(text, address):
 		else:
 			return [state.error, '[程序如果跳转:if_jmp] 跳转地址必须是整数']
 
+
+
+
+## 迭代器辅助：把可迭代对象展开为数组存到变量。
+## 数组 → 深拷贝一份（避免遍历期间原数组被改）；字典 → 取全部键；
+## 字符串 → 按字符切成字符串数组。
+## 供 for_in 伪指令展开后驱动下标遍历，用户指令层不直接使用。
+func command_iteration_list(vars_name, iterable):
+	var o1 = get_args(iterable)
+	var end = null
+	if o1 is Array:
+		end = o1.duplicate(true)
+	elif o1 is Dictionary:
+		end = o1.keys()
+	elif o1 is String:
+		end = []
+		for i in range(o1.length()):
+			end.append(o1[i])
+	else:
+		return [state.error, '[迭代列表:iteration_list] 只支持数组、字典或字符串']
+	process['vars'][_src(vars_name)] = end
+	print('[迭代列表:iteration_list] {0}, {1}'.format([vars_name, iterable]))
 
 
 
@@ -1065,7 +1089,7 @@ func command_type(text):
 		return 1
 
 
-func command_clear_type(text):
+func command_clear_type(text=''):
 	var tag = get_args(text)
 	if not tag is String:
 		return [state.error, '[清除打字机:clear_type] 清除打字机需要提供一个字符串']
@@ -1704,12 +1728,12 @@ func command_fade(target, num, tick):
 	var t = get_args(tick)
 	if not item is Item:
 		return [state.error, '[淡入淡出:fade] 目标必须是物件']
-	if not f is float and not t is int:
+	if not f is float and not f is int:
 		return [state.error, '[淡入淡出:fade] 不透明度需使用数字表示']
 	if not t is int and not t is float:
 		return [state.error, '[淡入淡出:fade] 淡出时间必须是tick数字']
 	var tween = create_tween()
-	tween.tween_property(item, "opacity", float(f), 0.05*tick)
+	tween.tween_property(item, "opacity", float(f), 0.05*float(t))
 	print('[淡入淡出:fade] {0}, {1}, {2}'.format([target, num, tick]))
 
 
@@ -1953,7 +1977,7 @@ func command_del_item(target):
 
 
 ## 获取全图所有物件的引用数组
-func command_all_item(vars, tags):
+func command_all_item(vars, tags=''):
 	var t = get_args(tags)
 	var list = GameData.base_map.Items.get_children()
 	if t != '':
@@ -1966,29 +1990,49 @@ func command_all_item(vars, tags):
 	print('[获取全物件:all_item] {0}, {1}'.format([vars, tags]))
 
 ## 获取物件在某个位置的字面，使用全局坐标
-func command_item_text(vars, target, pos):
+func command_get_item_char(vars, target, pos):
 	var it = get_args(target)
 	if not it is Item:
-		return [state.error, '[获取物件字面:item_text] 目标必须是物件']
+		return [state.error, '[获取物件坐标字面:get_item_char] 目标必须是物件']
 	var po = get_args(pos)
 	if not po is Array:
-		return [state.error, '[获取字面:get_text] 需要一个全局坐标点']
+		return [state.error, '[获取物件坐标字面:get_item_char] 需要一个全局坐标点']
 	process['vars'][_src(vars)] = GameData.base_map.get_text(it, Vector2i(po[0], po[1]))
-	print('[获取物件字面:item_text] {0}, {1}, {2}'.format([vars, target, pos]))
+	print('[获取物件坐标字面:get_item_char] {0}, {1}, {2}'.format([vars, target, pos]))
 
 ## 获取某个坐标的字面，使用全局坐标
-func command_get_text(vars, pos):
+func command_get_char(vars, pos):
 	var po = get_args(pos)
 	if not po is Array:
-		return [state.error, '[获取字面:get_text] 需要一个全局坐标点']
+		return [state.error, '[获取地图坐标字面:get_char] 需要一个全局坐标点']
 	var nodes:Array = GameData.base_map.Items.get_children()
 	if nodes.size() == 0:
-		print('[获取物件字面:item_text] 未获取到字面')
+		print('[获取地图坐标字面:get_char] 未获取到字面')
 		return
 	nodes.sort_custom(func (a:Item, b:Item):
 		return a.z_index < b.z_index
 	)
 	process['vars'][_src(vars)] = GameData.base_map.get_text(nodes.get(0), Vector2i(po[0], po[1]))
+
+
+func command_set_text(target, text):
+	var item = get_args(target)
+	if not item is Item:
+		return [state.error, '[设置字面:set_text] 目标必须是物件']
+	var text_C = get_args(text)
+	if not text_C is String:
+		return [state.error, '[设置字面:set_text] 字面需为字符串']
+	item.text = text_C
+	print('[设置字面:set_text] {0}, {1}'.format([target, text]))
+
+
+func command_get_text(vars, target):
+	var item = get_args(target)
+	if not item is Item:
+		return [state.error, '[读取字面:get_text] 目标必须是物件']
+	process['vars'][_src(vars)] = item.text
+	print('[读取字面:get_text] {0}, {1}'.format([vars, target]))
+
 
 
 ## 获取物件位置
@@ -2067,12 +2111,12 @@ func command_randf(vars, minf, maxf):
 	print('[获取随机值:randomf] {0}, {1}, {2}'.format([vars, minf, maxf]))
 
 ## 创建一个物件
-func command_create_item(data, fade_in=false, tick=20, vars=null):
+func command_new_item(data, fade_in=false, tick=20, vars=null):
 	var json = get_args(data)
 	if json == null:
-		return [state.error, '[生成物件:create_item] json解析失败']
+		return [state.error, '[创建物件:new_item] 属性解析失败']
 	if not json is Dictionary:
-		return [state.error, '[生成物件:create_item] 物件定义json不是字典']
+		return [state.error, '[创建物件:new_item] 物件定义数据不是字典']
 	var item: Item = GameData.item_object.instantiate()
 	GameData.base_map.Items.add_child(item)
 	if json.has('name') and json['name'] is String:
@@ -2082,7 +2126,7 @@ func command_create_item(data, fade_in=false, tick=20, vars=null):
 	if not (pos is Array) or len(pos) != 2:
 		GameData.base_map.Items.remove_child(item)
 		item.queue_free()
-		return [state.error, '[生成物件:create_item] 声明时发现坐标格式错误']
+		return [state.error, '[创建物件:new_item] 声明时发现坐标格式错误']
 	item.init_item_data(
 		json.get('text', ''),
 		Vector2i(int(pos[0]), int(pos[1])),
@@ -2106,7 +2150,7 @@ func command_create_item(data, fade_in=false, tick=20, vars=null):
 		json.get('footsteps', false)
 	)
 	item.compile(item.command_list)
-	item.execute("on_call")
+	item.execute("on_start")
 	var fade = get_args(fade_in)
 	if fade:
 		var t = get_args(tick)
@@ -2115,7 +2159,81 @@ func command_create_item(data, fade_in=false, tick=20, vars=null):
 		tween.tween_property(item, "opacity", 1.0, 0.05*t)
 	if vars != null:
 		process['vars'][_src(vars)] = item
-	print('[创建物件:create_item] {0}, {1}, {2}, {3}'.format([data, fade_in, tick, vars]))
+	print('[创建物件:new_item] {0}, {1}, {2}, {3}'.format([data, fade_in, tick, vars]))
+
+
+
+func command_copy_item(target, data, fade_in=false, tick=20, vars=null):
+	var item: Item = get_args(target)
+	if not item is Item:
+		return [state.error, '[复制物件:copy_item] 属性解析失败']
+	var json = get_args(data)
+	if json == null:
+		return [state.error, '[复制物件:copy_item] 属性解析失败']
+	if not json is Dictionary:
+		return [state.error, '[复制物件:copy_item] 物件定义数据不是字典']
+	var copy_item = item.duplicate()
+	GameData.base_map.Items.add_child(copy_item)
+	if json.has('name') and json['name'] is String:
+		copy_item.name = json['name']
+	copy_item.system = GameData.base_map
+	if json.has('pos'):
+		var pos = json.get('pos')
+		if not (pos is Array) or len(pos) != 2:
+			GameData.base_map.Items.remove_child(copy_item)
+			copy_item.queue_free()
+			return [state.error, '[复制物件:copy_item] 声明时发现坐标格式错误']
+		copy_item.pos = Vector2i(pos[0], pos[1])
+	if json.has('text'):
+		copy_item.text = json.get('text')
+	if json.has('text_color'):
+		copy_item.text_color = json.get('text_color')
+	if json.has('backrect_opacity'):
+		copy_item.backrect_opacity = json.get('backrect_opacity')
+	if json.has('opacity'):
+		copy_item.opacity = json.get('opacity')
+	if json.has('can_push'):
+		copy_item.can_push = json.get('can_push')
+	if json.has('can_delete'):
+		copy_item.can_delete = json.get('can_delete')
+	if json.has('can_split'):
+		copy_item.can_split = json.get('can_split')
+	if json.has('allow_push_ability'):
+		copy_item.allow_push_ability = json.get('allow_push_ability')
+	if json.has('allow_delete_ability'):
+		copy_item.allow_delete_ability = json.get('allow_delete_ability')
+	if json.has('allow_split_ability'):
+		copy_item.allow_split_ability = json.get('allow_split_ability')
+	if json.has('command_list'):
+		copy_item.command_list = json.get('command_list')
+		copy_item.compile(copy_item.command_list)
+	if json.has('fusion_table'):
+		copy_item.fusion_table = json.get('fusion_table')
+	if json.has('layer'):
+		copy_item.layer = json.get('layer')
+	if json.has('tags'):
+		copy_item.tags = json.get('tags')
+	if json.has('tilt_effect'):
+		copy_item.tilt_effect = json.get('tilt_effect')
+	if json.has('animation'):
+		copy_item.animation = json.get('animation')
+	if json.has('level'):
+		copy_item.level = json.get('level')
+	if json.has('show_direction_marker'):
+		copy_item.show_direction_marker = json.get('show_direction_marker')
+	if json.has('footsteps'):
+		copy_item.footsteps = json.get('footsteps')
+	copy_item.execute("on_start")
+	var fade = get_args(fade_in)
+	if fade:
+		var t = get_args(tick)
+		copy_item.opacity = 0
+		var tween = create_tween()
+		tween.tween_property(copy_item, "opacity", 1.0, 0.05*t)
+	if vars != null:
+		process['vars'][_src(vars)] = copy_item
+	print('[复制物件:copy_item] {0}, {1}, {2}, {3}, {4}'.format([target, data, fade_in, tick, vars]))
+
 
 
 var tween_queue_c = {
@@ -2502,18 +2620,28 @@ func command_play_animation(item, animation_name):
 	var o2 = get_args(animation_name)
 	if not o2 is String:
 		return [state.error, '[播放动画:play_animation] 动画名称需要字符串']
-	if not GameData.nimation_list.has(o2):
+	if not GameData.animation_list.has(o2):
 		return [state.error, '[播放动画:play_animation] 不存在该动画 {0} '.format([o2])]
 	var animation_node = GameData.animation_object[GameData.animation_list[o2].get_slice('.', 0)].instantiate()
 	if animation_node.has_method('start'):
 		animation_node.start(GameData.animation_list[o2].get_slice('.', 1))
-	o1.add_child(animation_node)
+
+	var Rect: ColorRect = ColorRect.new()
+	Rect.color = GameData.background_color
+	Rect.size = Vector2(Item.block_w, Item.block_w)
+	o1.get_node("SubViewport/offset/draw").add_child(Rect)
+	o1.get_node("SubViewport/offset/draw").add_child(animation_node)
+
+	animation_node.tree_exiting.connect(func (): Rect.queue_free())
 	print('[播放动画:play_animation] {0}, {1}'.format([item, animation_name]))
 
 
 
 
 func command_play_se(se_name, db=1.0):
+	# 可选参数：省略用默认值；显式写 null 也按默认值（不把"没填"当成类型错误）
+	if db == null:
+		db = 1.0
 	var o1 = get_args(se_name)
 	if not o1 is String:
 		return [state.error, '[播放音效:play_se] 音效名称需要字符串']
@@ -2670,6 +2798,8 @@ func _pick_dir_audio(dir_path: String) -> String:
 ## 外置资源/ 前缀，也可写绝对路径）；指向文件夹 = 在其中随机挑一个音频文件。
 ## 与 play_se 的 id/常量名体系无关，就是直接放包里的文件
 func command_play_user_se(path, db = 0.0):
+	if db == null:
+		db = 0.0
 	var o1 = get_args(path)
 	if not o1 is String:
 		return [state.error, '[播放外置音效:play_user_se] 路径需要字符串']
@@ -2698,6 +2828,8 @@ func command_play_user_se(path, db = 0.0):
 ## 传 '' 停止当前 BGM；淡入淡出吃 fade_in_bgm / fade_out_bgm 全局默认。
 ## 与 play_bgm 的中文曲名体系无关，就是直接放包里的文件
 func command_play_user_bgm(path, db = 0.0):
+	if db == null:
+		db = 0.0
 	var o1 = get_args(path)
 	if not o1 is String:
 		return [state.error, '[播放外置BGM:play_user_bgm] 路径需要字符串']
@@ -2985,11 +3117,11 @@ func command_mask(tick, color):
 	_tween.tween_property(mask, "color", Color(col), 0.05*t)
 	print('[遮罩:mask] {0}, {1}'.format([tick, color]))
 
-## —— 存档（游戏从不自动保存，两条指令是仅有的存/读入口）——
+## —— 存档（游戏从不自动保存，save / load 两条指令是仅有的存/读入口）——
 
 ## 手动保存：save
-## 当前地图状态写 存档/<level_id>.json；data.json 是退出快照，
-## 与本指令无关
+## 当前地图状态写 存档/<level_id>.json，并把回退点 {"map": level_id}
+## 写进包根 save_data.json。save_data.json 是唯一存档标记，has_save 认它
 func command_save():
 	if GameData.base_map == null or not is_instance_valid(GameData.base_map):
 		return [state.error, '[保存:save] 当前没有可保存的地图']
@@ -2997,14 +3129,11 @@ func command_save():
 	print('[保存:save] ', GameData.level_id)
 
 
-## 强制读档：load
-## 不切图——原地重建当前地图：存档/<level_id>.json 有记录就按存档
-## 重建（物件/变量回到 save 那一刻），没有记录就读原地图数据全新重开。
-## load 本身不落盘——不会产生任何保存。
-## 过场 = 安度药水漩涡（原版 ctrl_z → load_game("whirl") 同款）：
-## 旋紧压黑 → 原地重建 → 掀黑旋出，1.5s 进 1.5s 出
-## 漩涡进行中标记：load 转场共 3s（1.5 进 + 重建 + 1.5 出），期间重复触发
-## （连按 Ctrl+Z 读档快捷键）直接忽略，防止面具叠加与重复重建
+## 读档（回退点）：load
+## 读 save_data.json.map → 切到那张图并按该图存档重建、还原全局变量；
+## 没有回退点（save_data.json 不存在）→ 回入口图全新进入、全局变量不回退。
+## 切图链路交给 MapLoader.switch_map，漩涡过场 1.5s 进 1.5s 出。
+## 加载切换地图标志由 MapLoader 管理，切图完成自动清除。
 var _load_whirl_running := false
 
 func command_load():
@@ -3022,10 +3151,19 @@ func command_load():
 		Ui.sub_mask('load'))
 
 
+## 检查存档：has_save 变量名
+## 地图包里有 save_data.json（save 指令写过档）就把 true 写入变量，否则 false。
+## 调试模式看内存回退点
+func command_has_save(vars_name):
+	process['vars'][_src(vars_name)] = MapLoader.has_save()
+	print('[检查存档:has_save] {0} = {1}'.format(
+			[vars_name, process['vars'][_src(vars_name)]]))
+
+
 ## 清除存档：clear_save [地图id]
 ## 不带参数：清掉除当前地图外的全部单关卡存档（死地图腾空间）；
 ## 带参数：只清指定地图的存档——包括当前地图也允许（作者自担）。
-## data.json 退出快照不动，那是退出系统的地盘
+## 只清单关卡存档/回退点文件由 save 指令维护，这里不动
 func command_clear_save(map_name=null):
 	if map_name != null and not (map_name is String):
 		return [state.error, '[清除存档:clear_save] 地图id需要字符串']
@@ -3065,18 +3203,6 @@ func command_event_end_hint(item):
 	print('[提示叮:event_end_hint] {0}'.format([item]))
 
 
-## 关闭自动保存：off_save（data.json 退出快照专属，save 指令存档照常）
-func command_off_save():
-	MapLoader.auto_save = false
-	print('[关闭自动保存:off_save] 退出游戏不再写 data.json')
-
-
-## 开启自动保存：on_save
-func command_on_save():
-	MapLoader.auto_save = true
-	print('[开启自动保存:on_save] 退出游戏恢复写 data.json')
-
-
 ## 禁止玩家读档：off_load（只拦 Ctrl+Z 快捷键；脚本 load / death 继续 不受限）
 func command_off_load():
 	MapLoader.player_load_enabled = false
@@ -3087,30 +3213,6 @@ func command_off_load():
 func command_on_load():
 	MapLoader.player_load_enabled = true
 	print('[允许读档:on_load] Ctrl+Z 已恢复')
-
-
-## 保存全局变量：save_gvar（GameData.vars 整包写包根 save_vars.bin）
-func command_save_gvar():
-	if MapLoader.pack_root == '':
-		return [state.error, '[保存全局变量:save_gvar] 未加载地图包，无处可写']
-	if MapLoader.write_json(MapLoader.gvars_path(), GameData.vars):
-		print('[保存全局变量:save_gvar] 共 {0} 项 -> {1}'.format([len(GameData.vars), MapLoader.gvars_path()]))
-	else:
-		return [state.error, '[保存全局变量:save_gvar] 写入失败']
-
-
-## 读取全局变量：load_gvar（save_vars.bin 存在才覆盖，不存在保持现状）
-func command_load_gvar():
-	if MapLoader.pack_root == '':
-		return [state.error, '[读取全局变量:load_gvar] 未加载地图包']
-	var data = MapLoader.read_json(MapLoader.gvars_path())
-	if data == null:
-		print('[读取全局变量:load_gvar] save_vars.bin 不存在或损坏，全局变量保持现状')
-		return
-	if not data is Dictionary:
-		return [state.error, '[读取全局变量:load_gvar] save_vars.bin 不是字典结构']
-	GameData.vars = data
-	print('[读取全局变量:load_gvar] 已覆盖全局变量（共 {0} 项）'.format([len(data)]))
 
 
 func command_int3():

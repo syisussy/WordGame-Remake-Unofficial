@@ -188,7 +188,7 @@ func _select_option() -> void:
 		2:    # 想停止沉思
 			Sound.play('system/SE_S_25_cancel')
 			_on_esc_pressed()
-		3:    # 想離開旅程——退出前 MapLoader 自动写 data.json（退出快照）
+		3:    # 想離開旅程——直接退出，不写任何存档（save 指令是唯一落盘入口）
 			Sound.play('system/typerwriter_feedpaper_2')
 			MapLoader.quit_game()
 

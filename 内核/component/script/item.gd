@@ -236,6 +236,7 @@ var commands_data: Dictionary = {
 	'on_split_pos': -1,
 	'on_player_move_pos': -1,
 	'on_tick_pos': -1,
+	'on_init_pos': -1,
 	'funcs': {},
 	'code': []
 }
@@ -253,7 +254,8 @@ const event_list: PackedStringArray = [
 	'on_push',
 	'on_split',
 	'on_player_move',
-	'on_tick'
+	'on_tick',
+	'on_init'
 ]
 
 func _ready() -> void:
@@ -272,6 +274,8 @@ func compile(code: String) -> Array:
 	commands_data['funcs'] = {}
 	# 函数调用语法糖的待回填列表：{idx, name, raw_args}
 	var pending_calls: Array = []
+	# 每次编译独立计数：for_in 展开时按 3 个一组分配 for_temp_N
+	var for_temp_counter: int = 0
 
 	var lines: PackedStringArray = _split_logical_lines(code)
 	for raw_line in lines:
@@ -394,6 +398,23 @@ func compile(code: String) -> Array:
 						result[block['jf']]['args'][1] = exit_for
 						for fidx in block['breaks']:
 							result[fidx]['args'][0] = exit_for
+					'for_in':
+						# continue 跳到递增步
+						var inc_pos: int = result.size()
+						for cidx in block['continues']:
+							result[cidx]['args'][0] = inc_pos
+						# for_temp_X+2 = for_temp_X+2 + 1
+						result.append({'op': 'var', 'args': [
+							ExprProgram.compile(block['idx_var']),
+							ExprProgram.compile('(' + block['idx_var'] + ' + 1)'),
+						]})
+						# 回跳循环头
+						result.append({'op': 'jmp', 'args': [block['start']]})
+						# 回填 if_jmp 的目标地址 = 循环尾（下一条指令）
+						var exit_fi: int = result.size()
+						result[block['jf']]['args'][1] = exit_fi
+						for fidx in block['breaks']:
+							result[fidx]['args'][0] = exit_fi
 					'func':
 						# 函数体末尾自动补一条无参 ret，防止执行流从函数尾部漏出
 						result.append({'op': 'ret', 'args': []})
@@ -446,6 +467,61 @@ func compile(code: String) -> Array:
 					'continues': [],
 					'name': f_var,
 					'step': f_step
+				})
+			'for_in':
+				if args.size() < 2:
+					printerr("compile error: for_in 需要 存值变量, 迭代对象 [, 索引变量]")
+					continue
+				var fi_val: String = str(args[0])
+				var fi_iter: Variant = args[1]   # 可能是数组字面量 / 变量名 / 表达式
+				var fi_idx: String = str(args[2]) if args.size() > 2 else ''
+
+				var base: int = for_temp_counter
+				for_temp_counter += 3
+				var t_list: String = 'for_temp_' + str(base)
+				var t_len: String = 'for_temp_' + str(base + 1)
+				var t_idx: String = 'for_temp_' + str(base + 2)
+
+				# 1) 可迭代对象 → 数组
+				result.append({'op': 'iteration_list', 'args': [
+					ExprProgram.compile(t_list),
+					ExprProgram.compile(fi_iter),
+				]})
+				# 2) 长度
+				result.append({'op': 'len', 'args': [
+					ExprProgram.compile(t_len),
+					ExprProgram.compile(t_list),
+				]})
+				# 3) 下标初始化
+				result.append({'op': 'var', 'args': [
+					ExprProgram.compile(t_idx),
+					ExprProgram.compile('0'),
+				]})
+				# 4) 循环头：继续条件 idx < len，条件为假即跳到 end
+				var start_fi: int = result.size()
+				result.append({'op': 'if_jmp', 'args': [
+					ExprProgram.compile(t_idx + ' < ' + t_len),
+					-1,
+				]})
+				# 5) 循环体之前先把当前元素 / 索引灌进用户变量
+				result.append({'op': 'get', 'args': [
+					ExprProgram.compile(fi_val),
+					ExprProgram.compile(t_idx),
+					ExprProgram.compile(t_list),
+				]})
+				if not fi_idx.is_empty():
+					result.append({'op': 'var', 'args': [
+						ExprProgram.compile(fi_idx),
+						ExprProgram.compile(t_idx),
+					]})
+				# 6) 压块栈，break/continue 会回填到此处（end 段）
+				blocks.append({
+					'type': 'for_in',
+					'start': start_fi,
+					'jf': start_fi,
+					'breaks': [],
+					'continues': [],
+					'idx_var': t_idx,
 				})
 			'func':
 				# func Name(x, y) 定义函数：记录入口与形参表，函数体编入 code；
@@ -741,7 +817,7 @@ func _parse_args(text: String) -> Array:
 func _nearest_loop(blocks: Array) -> Variant:
 	for i in range(blocks.size() - 1, -1, -1):
 		var t: String = blocks[i]['type']
-		if t == 'while' or t == 'for':
+		if t == 'while' or t == 'for' or t == 'for_in':
 			return blocks[i]
 	return null
 

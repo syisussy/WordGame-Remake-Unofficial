@@ -5,6 +5,7 @@ extends CompBase
 ## 左括号自动补右括号、括号间回车展开缩进、退格删空对、tab 缩进继承。
 ## 缩进标准：一个制表符 = 一级缩进（CodeEdit auto_indent + indent_use_spaces=false）。
 ## 指令与段名数据来自内核 command_interpreter.gd / item.gd，改动内核时需同步。
+const VariantLenientParser = preload('res://editor/variant_lenient.gd')
 
 # ---------- 补全数据（内核指令集） ----------
 ## 13 个事件段（内核 item.gd event_list），段名全部以 on_ 开头。
@@ -22,11 +23,12 @@ const EVENTS: Dictionary = {
 	'on_split': '被拆字能力拆分时',
 	'on_player_move': '玩家每次移动后',
 	'on_tick': '每 tick 触发',
+	'on_init': '地图初始化时触发（比start更早）',
 }
 ## 全部操作码：command_args_num 的运行期指令 + 8 个编译期控制关键字。
 ## jmp / if_jmp / call_jmp 是内部跳转指令，不对普通用户开放补全（内核仍支持手写）。
 const OPS: Array[String] = [
-	'if_then', 'else', 'end', 'while', 'for', 'func', 'break', 'continue',
+	'if_then', 'else', 'end', 'while', 'for', 'for_in', 'func', 'break', 'continue',
 	'move', 'rand_move', 'jump', 'jump_to', 'jump_random',
 	'pull', 'unpull', 'wait', 'wait_player', 'var', 'gvar', 'tp',
 	'type', 'clear_type', 'print', 'return', 'call', 'ret',
@@ -39,21 +41,21 @@ const OPS: Array[String] = [
 	'set_collider', 'fade', 'int', 'float', 'str', 'len', 'running', 'join', 'in',
 	'is_int', 'is_float', 'is_string', 'is_array', 'is_map', 'has_tag', 'add_tag',
 	'remove_tag', 'get_tags', 'fade_out', 'dissolve', 'shake', 'del_item', 'all_item',
-	'get_pos', 'get_color', 'get_opacity', 'gradient', 'randi', 'randf', 'create_item',
+	'get_pos', 'get_color', 'get_opacity', 'gradient', 'randi', 'randf', 'new_item', 'copy_item',
 	'tween', 'stop_tween', 'goto', 'add_move_event', 'pop_move_event', 'clear_move_event',
 	'start_move', 'loop_move', 'stop_move', 'get_item', 'play_animation', 'play_se',
 	'play_bgm', 'play_user_se', 'play_user_bgm', 'play_user_animation', 'switch_map',
-	'camera_move', 'camera_zoom', 'camera_follow', 'save', 'load', 'clear_save',
+	'camera_move', 'camera_zoom', 'camera_follow', 'save', 'load', 'has_save', 'clear_save',
 	'fade_in_bgm', 'fade_out_bgm', 'stop_bgm', 'boom', 'set_level_id', 'int3',
 	'get_tick', 'death', 'event_end_hint', 'loop_light', 'de_loop_light', 'pause',
-	'off_save', 'on_save', 'off_load', 'on_load', 'save_gvar', 'load_gvar',
-	'single_process', 'stop_single_process', 'item_text', 'get_text', 'instance_valid',
-	'mask',
+	'off_load', 'on_load',
+	'single_process', 'stop_single_process', 'get_item_char', 'get_char', 'instance_valid',
+	'mask', 'iteration_list', 'get_text', 'set_text'
 ]
 ## 中文别名（内核 command_name_cn 原表）：中文 → 英文操作码。
 const CN_OPS: Dictionary = {
 	'如果': 'if_then', '否则': 'else', '结束': 'end', '条件循环': 'while',
-	'为计数循环': 'for', '定义函数': 'func', '跳出': 'break', '重来': 'continue',
+	'为计数循环': 'for', '遍历': 'for_in', '定义函数': 'func', '跳出': 'break', '重来': 'continue',
 	'条件等待': 'if_wait',
 	'等待': 'wait', '玩家等待': 'wait_player', '返回': 'return', '函数返回': 'ret',
 	'变量': 'var', '全局变量': 'gvar', '设置属性': 'set_data', '读取属性': 'get_data',
@@ -71,7 +73,7 @@ const CN_OPS: Dictionary = {
 	'设置可见属性': 'set_visible', '设置颜色属性': 'set_color', '设置不透明度': 'set_opacity',
 	'设置碰撞属性': 'set_collider', '淡入淡出': 'fade', '颜色渐变': 'gradient',
 	'铃铛震颤': 'shake', '爆炸': 'boom',
-	'创建物件': 'create_item', '删除物件': 'del_item', '斩除器': 'cut',
+	'创建物件': 'new_item', '复制物件': 'copy_item', '删除物件': 'del_item', '斩除器': 'cut',
 	'淡出删除': 'fade_out', '溶解删除': 'dissolve', '拆字器': 'unpack',
 	'合字器': 'pack', '融合器': 'fusion', '挤压器': 'squeeze',
 	'获得所有物件': 'all_item', '获取坐标物件': 'get_item', '获取位置属性': 'get_pos',
@@ -92,19 +94,24 @@ const CN_OPS: Dictionary = {
 	'播放外置音效': 'play_user_se', '播放外置音乐': 'play_user_bgm',
 	'播放外置动画': 'play_user_animation', '音乐淡入': 'fade_in_bgm',
 	'音乐淡出': 'fade_out_bgm', '停止音乐': 'stop_bgm',
-	'保存': 'save', '读档': 'load', '清除存档': 'clear_save', '切换地图': 'switch_map',
+	'保存': 'save', '读档': 'load', '检查存档': 'has_save', '清除存档': 'clear_save', '切换地图': 'switch_map',
 	'设置关卡id': 'set_level_id', '移动摄像机': 'camera_move', '缩放摄像机': 'camera_zoom',
 	'摄像机跟随': 'camera_follow', '获取刻数': 'get_tick', '断点': 'int3',
 	'玩家死亡': 'death', '叮': 'event_end_hint', '循环灯': 'loop_light', '取消循环灯': 'de_loop_light',
-	'暂停': 'pause', '关闭自动保存': 'off_save', '开启自动保存': 'on_save',
+	'暂停': 'pause',
 	'禁止读档': 'off_load', '允许读档': 'on_load',
-	'保存全局变量': 'save_gvar', '读取全局变量': 'load_gvar',
 	'陷入单进程': 'single_process', '停止单进程': 'stop_single_process',
-	'获取物件字面': 'item_text', '获取字面': 'get_text', '检查对象': 'instance_valid',
-	'遮罩': 'mask',
+	'获取物件坐标字面': 'get_item_char', '获取地图坐标字面': 'get_char', '检查对象': 'instance_valid',
+	'遮罩': 'mask', '迭代列表': 'iteration_list', '读取字面': 'get_text', '设置字面': 'set_text',
+	
 }
 const PAIRS: Dictionary = {'{': '}', '[': ']', '(': ')', '"': '"', "'": "'"}
 const CLOSERS: Dictionary = {'}': '{', ']': '[', ')': '('}
+## Ctrl 全角输入：字母只接受真正的大写字符（Shift / Caps Lock），保留普通 Ctrl+A/C/V/Z。
+const CTRL_FULLWIDTH_PUNCT: Dictionary = {
+	'_': '＿', '[': '「', ']': '」', '{': '『', '}': '』',
+	',': '，', '.': '。', '>': '…',
+}
 ## 代码正文的字体：项目自带的思源黑体（Noto Sans SC）。
 const CODE_FONT_PATH := 'res://resources/fonts/Noto-Sans-SC-Bold-2.ttf'
 ## 断点检查：把一行指令解析成「它造成的结果」（当前实现打字机预览）。
@@ -120,6 +127,7 @@ const TypewriterPreviewScript = preload('res://editor/typewriter_preview.gd')
 const OP_SIGNATURES: Dictionary = {
 	# 控制关键字（编译期）
 	'if_then': ['表达式(any)'], 'while': ['表达式(any)'], 'for': ['vars', '表达式(any)', '递增量(any)'],
+	'for_in': ['vars', '遍历对象(any)', '~i(vars)'], 'iteration_list': ['vars', '迭代对象(any)'],
 	'func': ['函数名(string)', 'vars'], 'else': [], 'end': [], 'break': [], 'continue': [],
 	# 移动 / 传送
 	'move': ['目标(item)', '方向(string)'], 'rand_move': ['目标(item)'], 'jump': ['目标(item)', '偏移量(vec2_array)'],
@@ -127,10 +135,10 @@ const OP_SIGNATURES: Dictionary = {
 	'pull': ['目标(item)', '方向(string)'], 'unpull': ['目标(item)'],
 	# 流程 / 变量
 	'wait': ['延迟刻(int)'], 'wait_player': ['延迟刻(int)'], 'var': ['vars', '值(any)'], 'gvar': ['vars', '值(any)'],
-	'print': ['值(any)'], 'return': ['返回值(any)'], 'ret': ['返回值(any)'], 'if_wait': ['表达式(any)'],
-	'call': ['目标(item)', '参数组(array)'], 'execute': ['目标(item)'], 'schedule': ['目标(item)', '延迟刻(int)'],
+	'print': ['值(any)'], 'return': ['~返回值(any)'], 'ret': ['~返回值(any)'], 'if_wait': ['表达式(any)'],
+	'call': ['目标(item)', '~参数组(array)'], 'execute': ['目标(item)'], 'schedule': ['目标(item)', '延迟刻(int)'],
 	# 打字机 / 文本
-	'type': ['参数(dict)'], 'clear_type': ['标签名(string)'],
+	'type': ['参数(dict)'], 'clear_type': ['~标签名(string)'],
 	# 成句
 	'arrange_add': ['成句表(dict)'], 'arrange_set': ['成句表(dict)'], 'arrange_remove': ['字面(string)'],
 	'arrange_clear': [], 'arrange_animation': ['字面(string)', '坐标(vec2_array)', '是否垂直(bool)', '级别(int)'],
@@ -147,7 +155,7 @@ const OP_SIGNATURES: Dictionary = {
 	'set_del': ['目标(item)', '可删(bool)'], 'set_push': ['目标(item)', '可推(bool)'], 'set_split': ['目标(item)', '可拆(bool)'],
 	'set_visible': ['目标(item)', '显示(bool)'], 'set_collider': ['目标(item)', '有碰撞(bool)'],
 	'set_color': ['目标(item)', '颜色(color_string)'], 'set_opacity': ['目标(item)', '不透明度(float)'],
-	'fade': ['目标(item)', '不透明度(float)', '时间(int)'],
+	'fade': ['目标(item)', '不透明度(float)', '刻数(int)'],
 	# 拆字 / 合字规则表（整表字符串）
 	'set_split_rule': ['string'], 'remove_split_rule': ['string'], 'clear_split_rule': [],
 	'set_split_rules': ['string'], 'set_pack_rule': ['string'], 'set_pack_rules': ['string'],
@@ -161,42 +169,44 @@ const OP_SIGNATURES: Dictionary = {
 	'add_tag': ['目标(item)', '标签(string)'], 'remove_tag': ['目标(item)', '标签(string)'],
 	'get_tags': ['vars', '目标(item)'], 'has_tag': ['vars', '目标(item)', '标签(string)'],
 	# 删除 / 淡出 / 特效
-	'fade_out': ['目标(item)', '刻数(int)'], 'dissolve': ['目标(item)', '刻数(int)'], 'shake': ['目标(item)', '帧数(int)', '距离(float)'],
-	'del_item': ['目标(item)'], 'all_item': ['vars', '标签(string)'],
+	'fade_out': ['目标(item)', '刻数(int)'], 'dissolve': ['目标(item)', '~刻数(int)'], 'shake': ['目标(item)', '帧数(int)', '距离(float)'],
+	'del_item': ['目标(item)'], 'all_item': ['vars', '~标签(string)'],
 	# 读取属性
 	'get_pos': ['vars', '目标(item)'], 'get_color': ['vars', '目标(item)'], 'get_opacity': ['vars', '目标(item)'],
 	'gradient': ['目标(item)', '颜色(color_string)', '刻数(int)'],
 	'randi': ['vars', '最小值(int)', '最大值(int)'], 'randf': ['vars', '最小值(float)', '最大值(float)'],
 	# 创建 / 补间 / 物件
-	'create_item': ['物件属性(dict)', '是否淡入(bool)', '淡入时间(int)', '引用(vars)'], 'tween': ['队列(array)', '等待动画完成(bool)', '引用(vars)'],
+	'new_item': ['物件属性(dict)', '~是否淡入(bool)', '~淡入刻数(int)', '~引用(vars)'],
+	'copy_item': ['复制对象(item)', '物件属性(dict)', '~是否淡入(bool)', '~淡入刻数(int)', '~引用(vars)'],
+	'tween': ['队列(array)', '~等待动画完成(bool)', '~引用(vars)'],
 	'stop_tween': ['tween引用(vars)'], 'get_item': ['vars', '坐标(vec2_array)'], 'boom': ['坐标(vec2_array)'],
 	# 寻路 / 移动序列
-	'goto': ['目标(item)', '坐标(vec2_array)', '等待(bool)', '完成后执行(item)'], 'add_move_event': ['目标(item)', '事件参数(dict)'],
-	'pop_move_event': ['目标(item)', '索引(int)'], 'clear_move_event': ['目标(item)'], 'start_move': ['目标(item)'],
+	'goto': ['目标(item)', '坐标(vec2_array)', '~等待(bool)', '~完成后执行(item)'], 'add_move_event': ['目标(item)', '事件参数(dict)'],
+	'pop_move_event': ['目标(item)', '~索引(int)'], 'clear_move_event': ['目标(item)'], 'start_move': ['目标(item)'],
 	'loop_move': ['目标(item)', '开启循环(bool)'], 'stop_move': ['目标(item)'],
 	# 动画 / 音频
-	'play_animation': ['目标(item)', '动画ID(string)'], 'play_se': ['音频ID(string)', '音量增倍(float)'],
-	'play_bgm': ['音乐ID(string)', '音量增倍(float)'], 'play_user_se': ['音频路径(string)', '音量增倍(float)'],
-	'play_user_bgm': ['音乐路径(string)', '音量增倍(float)'],
-	'play_user_animation': ['动画配置(dict)', '引用(vars)'],
-	'fade_in_bgm': ['刻数(int)', '音量增倍(float)'], 'fade_out_bgm': ['刻数(int)'], 'stop_bgm': [],
+	'play_animation': ['目标(item)', '动画ID(string)'], 'play_se': ['音频ID(string)', '~音量增倍(float)'],
+	'play_bgm': ['音乐ID(string)', '~音量增倍(float)'], 'play_user_se': ['音频路径(string)', '~音量增倍(float)'],
+	'play_user_bgm': ['音乐路径(string)', '~音量增倍(float)'],
+	'play_user_animation': ['动画配置(dict)', '~引用(vars)'],
+	'fade_in_bgm': ['刻数(int)', '~音量增倍(float)'], 'fade_out_bgm': ['刻数(int)'], 'stop_bgm': [],
 	# 地图 / 相机
-	'switch_map': ['地图名称(string)', '过场ID(string)', '刻数(int)'], 'camera_move': ['坐标(vec2_array)', '刻数(int)'],
-	'camera_zoom': ['缩放倍率(float)', '刻数(int)'], 'camera_follow': ['摄像机是否跟随玩家(bool)'],
+	'switch_map': ['地图名称(string)', '~过场ID(string)', '~刻数(int)'], 'camera_move': ['坐标(vec2_array)', '~刻数(int)'],
+	'camera_zoom': ['缩放倍率(float)', '~刻数(int)'], 'camera_follow': ['摄像机是否跟随玩家(bool)'],
 	# 存档 / 系统 / 杂项
-	'save': [], 'load': [], 'clear_save': ['地图名称(string)'], 'set_level_id': ['关卡ID(string)'], 'int3': [],
-	'get_tick': ['vars'], 'death': ['死亡提示(string)', '打字速度(float)'], 'event_end_hint': ['目标(item)'],
+	'save': [], 'load': [], 'has_save': ['vars'], 'clear_save': ['~地图名称(string)'], 'set_level_id': ['关卡ID(string)'], 'int3': [],
+	'get_tick': ['vars'], 'death': ['死亡提示(string)', '~打字速度(float)'], 'event_end_hint': ['目标(item)'],
 	'loop_light': ['目标(item)'], 'de_loop_light': ['目标(item)'], 'pause': ['目标(item)', '是否暂停目标(bool)'],
-	'off_save': [], 'on_save': [], 'off_load': [], 'on_load': [], 'save_gvar': [], 'load_gvar': [],
+	'off_load': [], 'on_load': [],
 	# 内部跳转（内核支持手写，不在补全列表，但悬停仍注解）
 	'jmp': ['跳转地址(int)'], 'if_jmp': ['表达式(any)', '跳转地址(int)'], 'call_jmp': ['跳转地址(any)', '参数组(dict)'],
 	# 单进程执行
 	'single_process': ['单进程执行目标(item)'], 'stop_single_process': [],
 	# 获取字面
-	'item_text': ['vars', '目标(item)', '坐标(vec2_array)'], 'get_text': ['vars', '坐标(vec2_array)'],
+	'get_item_char': ['vars', '目标(item)', '坐标(vec2_array)'], 'get_char': ['vars', '坐标(vec2_array)'],
 	# 检查对象是否有效
 	'instance_valid': ['vars', '目标(object)'],
-	'mask': ['刻数(int)', '颜色(string)']
+	'mask': ['刻数(int)', '颜色(string)'], 'get_text': ['vars', '目标(item)'], 'set_text': ['目标(item)', '字面(string)']
 }
 
 # ---------- 参数补全模板 ----------
@@ -284,6 +294,12 @@ const ARG_COMPLETIONS: Dictionary = {
 	'camera_follow': {0: BOOL_CANDIDATES},       # on_off（内核也接受数字）
 	'pause': {1: BOOL_CANDIDATES},               # onoff
 	'play_user_animation': {0: [{'key': 'cfg', 'insert': USER_ANIM_TPL, 'display': '外置动画配置字典'}]},
+	# switch_map 第二参数是过场动画 ID（第一参数才是地图名称）。
+	'switch_map': {1: [
+		{'key': '"none"', 'insert': '"none"', 'display': '"none" · 直接切换，无过场'},
+		{'key': '"fade"', 'insert': '"fade"', 'display': '"fade" · 黑幕淡入淡出'},
+		{'key': '"whirl"', 'insert': '"whirl"', 'display': '"whirl" · 漩涡转场'},
+	]},
 	# 布尔真值判断（if 参数）
 	# 无显式校验，但直赋已知 bool 属性
 	'set_visible': {1: BOOL_CANDIDATES},         # bol
@@ -397,6 +413,10 @@ var _surface: Surface
 var _status: Label
 var _popup: PopupPanel
 var _list: ItemList
+# 补全弹窗对应的光标位置。真实输入刷新弹窗时同步更新；
+# 方向键 / 鼠标点击把光标移离锚点时立即收起，不再残留在旧字典键上。
+var _completion_caret_line := -1
+var _completion_caret_col := -1
 var _mode := 'full'
 var _items: Array = []
 var _current_item_id := -1
@@ -547,6 +567,7 @@ func set_source(text: String) -> void:
 	_internal = true
 	_surface.text = text
 	_internal = false
+	_def_function()
 	_validate_brackets()
 	_close_completion()
 	_refresh_breakpoint_result()
@@ -558,6 +579,7 @@ func focus_editor() -> void:
 	_surface.grab_focus()
 
 func _on_text_changed() -> void:
+	_def_function()
 	_validate_brackets()
 	_hide_hover_hint()
 	if _break_line >= 0:
@@ -600,6 +622,13 @@ func _handle_key(event: InputEvent) -> bool:
 	if k.keycode == KEY_SPACE and k.ctrl_pressed:
 		_update_completion(true)
 		return true
+	if k.ctrl_pressed and not k.alt_pressed and not k.meta_pressed:
+		var fullwidth := _ctrl_fullwidth_replacement(k)
+		if not fullwidth.is_empty():
+			_suppress_completion = false
+			_close_completion()
+			_surface.insert_text_at_caret(fullwidth)
+			return true
 	# 真实用户编辑（字符 / 回车 / 退格 / 粘贴）才解除补全抑制；
 	# 应用补全已在上方弹窗分支返回，不会走到这里。
 	if k.ctrl_pressed or k.alt_pressed or k.meta_pressed:
@@ -619,7 +648,10 @@ func _handle_key(event: InputEvent) -> bool:
 			_surface.set_caret_column(_surface.get_caret_column() + 1)
 			return true
 		if PAIRS.has(ch):
-			_auto_close(ch)
+			if _surface.has_selection():
+				_wrap_selection(ch)
+			else:
+				_auto_close(ch)
 			return true
 		if CLOSERS.has(ch):
 			if not _surface.has_selection() and _char_after() == ch:
@@ -637,6 +669,64 @@ func _auto_close(open: String) -> void:
 	_close_completion()
 	_surface.insert_text_at_caret(open + str(PAIRS[open]))
 	_surface.set_caret_column(maxi(_surface.get_caret_column() - 1, 0))
+
+## 用配对符号包围跨行选区，结束后仍选中原始内容；两次插入合并为一次撤销。
+func _wrap_selection(open: String) -> void:
+	var from_line := _surface.get_selection_from_line()
+	var from_col := _surface.get_selection_from_column()
+	var to_line := _surface.get_selection_to_line()
+	var to_col := _surface.get_selection_to_column()
+	var same_line := from_line == to_line
+	var close_col := to_col + (1 if same_line else 0)
+	_close_completion()
+	_surface.begin_complex_operation()
+	_surface.deselect()
+	_surface.set_caret_line(from_line)
+	_surface.set_caret_column(from_col)
+	_surface.insert_text_at_caret(open)
+	_surface.set_caret_line(to_line)
+	_surface.set_caret_column(close_col)
+	_surface.insert_text_at_caret(str(PAIRS[open]))
+	_surface.select(from_line, from_col + 1, to_line, close_col)
+	_surface.end_complex_operation()
+
+## Ctrl 全角输入。优先读 unicode；Ctrl 组合在某些平台上 unicode 为 0 时，
+## 再用 keycode + Shift 还原标点 / 大写字母。数字无需 Shift，兼容小键盘。
+func _ctrl_fullwidth_replacement(k: InputEventKey) -> String:
+	var ch := char(k.unicode) if k.unicode > 0 else ''
+	if CTRL_FULLWIDTH_PUNCT.has(ch):
+		return str(CTRL_FULLWIDTH_PUNCT[ch])
+	if not ch.is_empty():
+		var code := ch.unicode_at(0)
+		if code >= 65 and code <= 90:
+			return char(code + 0xFEE0)
+		if code >= 48 and code <= 57:
+			return char(code + 0xFEE0)
+	var key := k.keycode
+	match key:
+		KEY_UNDERSCORE:
+			return '＿'
+		KEY_BRACKETLEFT, KEY_BRACELEFT:
+			return '『' if k.shift_pressed or key == KEY_BRACELEFT else '「'
+		KEY_BRACKETRIGHT, KEY_BRACERIGHT:
+			return '』' if k.shift_pressed or key == KEY_BRACERIGHT else '」'
+		KEY_COMMA:
+			return '，'
+		KEY_PERIOD, KEY_GREATER:
+			return '…' if k.shift_pressed or key == KEY_GREATER else '。'
+		KEY_MINUS:
+			if k.shift_pressed:
+				return '＿'
+	if key >= KEY_0 and key <= KEY_9:
+		return char(0xFF10 + key - KEY_0)
+	if key >= KEY_KP_0 and key <= KEY_KP_9:
+		return char(0xFF10 + key - KEY_KP_0)
+	# Ｍ 是打字机传送玩家的专用记号，Ctrl+M 无需再按 Shift。
+	if key == KEY_M:
+		return 'Ｍ'
+	if k.shift_pressed and key >= KEY_A and key <= KEY_Z:
+		return char(0xFF21 + key - KEY_A)
+	return ''
 
 ## 光标在 {} / [] / () 中间时回车：展开成三行，中间行多一级 tab，闭括号保持原缩进。
 ## 引号不参与：字符串里的回车不做括号展开。
@@ -1101,6 +1191,9 @@ func _is_token_text(token: String) -> bool:
 	return true
 
 func _show_completion() -> void:
+	# 补全锚点跟随本次真实输入；随后若只是移动光标，_on_caret_changed 会收起弹窗。
+	_completion_caret_line = _surface.get_caret_line()
+	_completion_caret_col = _surface.get_caret_column()
 	# 补全弹窗和参数注解浮窗会重叠，弹补全时先收起注解。
 	_hide_hover_hint()
 	if _popup == null:
@@ -1135,6 +1228,8 @@ func _close_completion() -> void:
 	if _popup != null and _popup.visible:
 		_popup.hide()
 	_candidates = []
+	_completion_caret_line = -1
+	_completion_caret_col = -1
 	# 补全收起后（Esc / 回车选定 / 候选清空 / 换了上下文）把参数注解补回来。
 	# 排队去重，输入过程中会被 _on_text_changed 那次合并掉。
 	_on_caret_changed()
@@ -1232,6 +1327,12 @@ func _on_popup_input(event: InputEvent) -> void:
 ## 推一帧再判，是因为补全的显隐在同一帧内可能还在变（text_changed /
 ## caret_changed 先后触发、候选列表可能被清空重填）。
 func _on_caret_changed() -> void:
+	if _completion_visible() and (
+			_surface.get_caret_line() != _completion_caret_line
+			or _surface.get_caret_column() != _completion_caret_col):
+		# 输入导致的 caret_changed 若先于 text_changed 到达，会先收起再由输入流程刷新；
+		# 纯方向键 / 点击则不会再唤出，符合标准 IDE 行为。
+		_close_completion()
 	if _hint_refresh_queued:
 		return
 	_hint_refresh_queued = true
@@ -1517,7 +1618,7 @@ func _preview_vars(up_to_line: int) -> Dictionary:
 			continue
 		var var_name := str(args[0]).strip_edges()
 		var raw_value := str(args[1]).strip_edges()
-		var value = str_to_var(raw_value)
+		var value = VariantLenientParser.parse(raw_value)
 		if value != null and not var_name.is_empty():
 			vars[var_name] = value
 	return vars
@@ -1528,7 +1629,7 @@ func _show_breakpoint_result(result: Dictionary) -> void:
 	var danger := EditorTheme.C_DANGER.to_html(false)
 	var kind := str(result.get('kind', 'generic'))
 	# 已支持的断点结果类型：标题 + 图例，后续新增指令只需在这里登记。
-	const TITLES := {'typewriter': '打字机', 'create_item': '创建物件', 'move_to': '移动'}
+	const TITLES := {'typewriter': '打字机', 'new_item': '创建物件', 'move_to': '移动'}
 	const LEGENDS := {
 		'typewriter': '虚影 = 将打出的字 · ＿ = 空位 · ` = 实心块 · {物件} = 挪到打字位的物件',
 		'create_item': '绿色虚线框 = 将生成的物件 · 灰底 = 覆盖的格子',
@@ -1575,7 +1676,23 @@ func _exit_tree() -> void:
 	_fullscreen_layer = null
 	_fullscreen_dialog = null
 
-# ---------- 括号配对检查（跳过字符串与 # 注释；字符串不跨行） ----------
+var functions: Array = []
+
+# 收集用户函数名，供未知指令诊断放行调用（如 func ad(): ... 后的 ad()）。
+# 扫描到定义即登记，不依赖 end 配对；空格 / Tab 混用也能识别。
+func _def_function() -> void:
+	functions.clear()
+	var lines := _surface.text.split('\n')
+	for line: String in lines:
+		var normalized := line.strip_edges().replace('\t', ' ')
+		var parts := normalized.split(' ', false)
+		if parts.size() < 2 or str(parts[0]) != 'func':
+			continue
+		var func_name := str(parts[1]).get_slice('(', 0).strip_edges().trim_suffix(':')
+		if not func_name.is_empty() and not functions.has(func_name):
+			functions.append(func_name)
+
+# ---------- 源码检查：括号配对 + 未登记指令（跳过字符串与 # 注释） ----------
 func _validate_brackets() -> void:
 	for l in _error_lines:
 		_surface.set_line_background_color(l, Color(0, 0, 0, 0))
@@ -1584,8 +1701,18 @@ func _validate_brackets() -> void:
 	var error_line := -1
 	var error_msg := ''
 	var lines := _surface.text.split('\n')
+	var unknown: Array = []
 	for li in lines.size():
 		var text: String = lines[li]
+		# 只有顶层行才是语句；多行字典 / 数组里的键值行和闭合括号行都跳过。
+		if stack.is_empty():
+			var stripped := text.strip_edges()
+			var op := _line_opcode(text)
+			if not stripped.is_empty() and not stripped.begins_with('#') and not stripped.ends_with(':') \
+					and not CLOSERS.has(stripped[0]) and not op.is_empty() \
+					and not OP_SIGNATURES.has(op) and not (op in OPS) \
+					and not functions.has(op):
+				unknown.append([li, op])
 		var quote := ''
 		var escape := false
 		var i := 0
@@ -1620,5 +1747,13 @@ func _validate_brackets() -> void:
 	if error_line >= 0:
 		_surface.set_line_background_color(error_line, Color(0.45, 0.12, 0.14, 0.4))
 		_error_lines.append(error_line)
+	# 指令表与补全共用 OP_SIGNATURES / OPS；jmp 等刻意不补全的内部指令也在签名表中，不误报。
+	for entry in unknown:
+		var li := int(entry[0])
+		_surface.set_line_background_color(li, Color(0.45, 0.12, 0.14, 0.4))
+		if not _error_lines.has(li):
+			_error_lines.append(li)
+	if error_msg.is_empty() and not unknown.is_empty():
+		error_msg = '第 %d 行：未定义的指令「%s」，游戏内可能出错' % [int(unknown[0][0]) + 1, str(unknown[0][1])]
 	_status.text = error_msg
 	_status.visible = not error_msg.is_empty()

@@ -149,8 +149,6 @@ const DRAG_MARGIN := 64
 
 # ---------- 地图包 / 玩家 ----------
 const PLAYER_ID := 0
-const AUTO_SAVE_ITEM_NAME := '__auto_save_off'
-const AUTO_SAVE_COMMAND := 'on_start:\n\toff_save\n\treturn'
 const DEFAULT_HINTS := {
 	'null': {
 		'level_name': '未知場景',
@@ -167,7 +165,6 @@ var _level: Dictionary = {}
 var _level_id := ''
 var _level_ids: Array = []
 var _player: Dictionary = {}
-var _auto_save := true
 
 # ---------- 工作区 / 放置系统 / 选中 ----------
 
@@ -939,7 +936,6 @@ func _apply_level(data: Dictionary, id: String) -> void:
 			it['name'] = '物件（%d）' % (i + 1)
 		_items.append(it)
 	_next_id = _items.size() + 1
-	_auto_save = not _has_auto_save_item(_items)
 	_selection.clear()
 	_sync_stage_map_size()
 
@@ -1197,113 +1193,6 @@ func _commit_scene_dialog() -> void:
 	_scene_mode = ''
 	_scene_target = ''
 
-# ---------- 自动存档开关 ----------
-
-func _has_auto_save_item(items: Array) -> bool:
-	for it in items:
-		if not (it is Dictionary):
-			continue
-		var nm := str(it.get('name', ''))
-		if nm.begins_with(AUTO_SAVE_ITEM_NAME) and 'off_save' in str(it.get('command_list', '')):
-			return true
-	return false
-
-func _make_auto_save_item(name: String) -> Dictionary:
-	return {
-		'name': name,
-		'text': '',
-		'pos': [0, 0],
-		'command_list': AUTO_SAVE_COMMAND,
-		'fusion_table': '',
-		'text_color': '#FFFFFFFF',
-		'backrect_opacity': 0.0,
-		'opacity': 0.0,
-		'can_push': false,
-		'can_delete': false,
-		'can_split': false,
-		'allow_push_ability': false,
-		'allow_delete_ability': false,
-		'allow_split_ability': false,
-		'layer': 'back',
-		'tags': [],
-		'tilt_effect': false,
-		'animation': false,
-		'level': 0,
-		'show_direction_marker': false,
-		'footsteps': false,
-		'preset': 'program',
-	}
-
-func _auto_save_item_name(items: Array) -> String:
-	var used: Dictionary = {}
-	for it in items:
-		if it is Dictionary:
-			used[str(it.get('name', ''))] = true
-	if not used.has(AUTO_SAVE_ITEM_NAME):
-		return AUTO_SAVE_ITEM_NAME
-	var index := 2
-	while used.has('%s_%d' % [AUTO_SAVE_ITEM_NAME, index]):
-		index += 1
-	return '%s_%d' % [AUTO_SAVE_ITEM_NAME, index]
-
-func _strip_auto_save_item(items: Array) -> bool:
-	var changed := false
-	for i in range(items.size() - 1, -1, -1):
-		var it = items[i]
-		if it is Dictionary and str(it.get('name', '')).begins_with(AUTO_SAVE_ITEM_NAME) \
-				and 'off_save' in str(it.get('command_list', '')):
-			items.remove_at(i)
-			changed = true
-	return changed
-
-func _set_auto_save(enabled: bool) -> void:
-	_auto_save = enabled
-	if not _has_pack:
-		return
-	# 当前关卡先改内存
-	if enabled:
-		_strip_auto_save_item(_items)
-	else:
-		if not _has_auto_save_item(_items):
-			var it := _make_auto_save_item(_auto_save_item_name(_all_objects()))
-			it['id'] = _next_id
-			_next_id += 1
-			_items.append(it)
-	# 其他关卡直接改盘
-	for id in _level_ids:
-		if str(id) == _level_id:
-			continue
-		var path := _level_path(str(id))
-		var data = _read_json_file(path)
-		if not (data is Dictionary):
-			continue
-		var table: Array = data.get('items_init_table', [])
-		if not (table is Array):
-			table = []
-		var changed := false
-		if enabled:
-			changed = _strip_auto_save_item(table)
-		elif not _has_auto_save_item(table):
-			var new_item := _make_auto_save_item(_auto_save_item_name(table))
-			table.append(new_item)
-			changed = true
-		if changed:
-			data['items_init_table'] = table
-			_write_json_file(path, _normalize_numbers(data))
-	_save_pack(false)
-	var valid: Array = []
-	for sel_id in _selection:
-		if not _item_by_id(int(sel_id)).is_empty():
-			valid.append(sel_id)
-	_selection = valid
-	_refresh_items()
-	_refresh_selection()
-	_open_inspector()
-	if enabled:
-		_set_transient_status('已开启自动存档，已从所有关卡移除 off_save 隐藏物件', EditorTheme.C_TEAL)
-	else:
-		_set_transient_status('已关闭自动存档，已为 %d 个关卡写入隐藏 off_save 物件' % _level_ids.size(), EditorTheme.C_YELLOW)
-
 # ---------- 地图控制台 ----------
 
 func _map_console_specs(resources: Dictionary = {}) -> Array:
@@ -1331,8 +1220,6 @@ func _map_console_specs(resources: Dictionary = {}) -> Array:
 		{'type': 'label', 'text': '入口与提示', 'section': true},
 		{'type': 'mode_input', 'key': 'pack:main', 'label': '入口关卡', 'option': levels, 'labels': levels, 'selected': selected, 'wrap': true},
 		{'type': 'button', 'text': '打开关卡提示表（提示表.json）', 'call_func_name': 'open_hint_table', 'kind': 'ghost'},
-		{'type': 'switch_group', 'key': 'pack:auto_save', 'group': [_auto_save], 'labels': ['自动存档'], 'tooltip': '关闭后编辑器会在每个关卡写入隐藏物件：on_start: off_save'},
-		{'type': 'label', 'text': '关闭自动存档后，每个关卡都会生成一个隐藏物件，仅含 on_start: off_save。', 'size': 10},
 		{'type': 'label', 'text': '外置资源', 'section': true},
 		{'type': 'button', 'text': '管理外置音频与动画…', 'call_func_name': 'manage_resources', 'kind': 'accent'},
 		{'type': 'label', 'text': '音效 %d · 音乐 %d · 动画 / 图片 %d' % [resources.get('se', []).size(), resources.get('bgm', []).size(), resources.get('animations', []).size()], 'size': 10},
@@ -1365,13 +1252,6 @@ func _apply_pack_value(key: String, value: Variant) -> void:
 		'pack:icon':
 			if value is Array:
 				_meta['icon'] = (value as Array).duplicate(true)
-		'pack:auto_save':
-			var flag := false
-			if value is bool:
-				flag = value
-			elif value is Array and (value as Array).size() > 0:
-				flag = bool((value as Array)[0])
-			_set_auto_save(flag)
 		'level:pack_table', 'level:unpack_table':
 			_level[key.substr(6)] = str(value)
 		'level:plot_table':

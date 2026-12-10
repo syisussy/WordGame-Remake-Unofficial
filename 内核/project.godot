@@ -11,7 +11,7 @@ config_version=5
 [application]
 
 config/name="文字遊戲 重做"
-config/version="0.1.5"
+config/version="0.1.7"
 run/main_scene="res://main/boot.tscn"
 config/features=PackedStringArray("4.7", "GL Compatibility")
 config/icon="uid://hypvys8gskwc"

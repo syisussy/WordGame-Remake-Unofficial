@@ -194,8 +194,8 @@ custom_minimum_size = Vector2(330, 0)
 layout_mode = 2
 size_flags_vertical = 3
 
-[node name="底部留白" type="ColorRect" parent="ColorRect"]
+[node name="底部留白" type="ColorRect" parent="ColorRect" unique_id=1928916734]
 custom_minimum_size = Vector2(0, 40)
 layout_mode = 2
-color = Color(0.062745, 0.086275, 0.105882, 1)
 mouse_filter = 2
+color = Color(0.062745, 0.086275, 0.105882, 1)

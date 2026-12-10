@@ -619,7 +619,10 @@ func _is_expr_delimiter(ch: String) -> bool:
 	return ch == ' ' or ch == '\t' or ch == '\r' or ch == '\n' or ch in '()+-*/%<>=!&|,[]{}:'
 
 func _is_ident_start(ch: String) -> bool:
-	return ch == '_' or (ch >= 'a' and ch <= 'z') or (ch >= 'A' and ch <= 'Z')
+	return ch == '_' or (ch >= 'a' and ch <= 'z') or (ch >= 'A' and ch <= 'Z') or \
+		(ord(ch) >= 0x4E00 and ord(ch) <= 0x9FFF) or \
+		(ord(ch) >= 0x3400 and ord(ch) <= 0x4DBF) or \
+		(ord(ch) >= 0xF900 and ord(ch) <= 0xFAFF)
 
 func _is_ident_char(ch: String) -> bool:
 	return _is_ident_start(ch) or (ch >= '0' and ch <= '9')

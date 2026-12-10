@@ -81,6 +81,6 @@ func _decide() -> void:
 			queue_free()
 			GameData.interpreter.command_load()
 		1:
-			# 退出：与 esc 菜单"想离开旅程"同一条路（写 data.json 退出快照）
+			# 退出：与 esc 菜单"想离开旅程"同一条路（直接退出，不写存档）
 			Sound.play('system/typerwriter_feedpaper_2')
 			MapLoader.quit_game()

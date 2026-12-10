@@ -2,6 +2,8 @@ class_name ItemTextView
 extends Control
 ## 与内核 draw.gd / Item.rebuild_collider() 共用的字面布局与预览。
 
+const VariantLenientParser = preload('res://editor/variant_lenient.gd')
+
 var text := '':
 	set(value):
 		text = value
@@ -36,27 +38,76 @@ static func layout(source: String) -> Dictionary:
 	var width := 0
 	var max_y := 0
 	var last := ''
-	for ch in source:
+	var i := 0
+	while i < source.length():
+		var ch := source[i]
+		# 内联标记 {...} 不占格：与内核 typewriter 同规则，只有以引号开头的
+		# 花括号内容才当字典标记跳过，其余 { } 照普通字符画。
+		if ch == '{':
+			var close := _scan_brace(source, i)
+			if close > i:
+				var inner := source.substr(i + 1, close - i - 1).strip_edges()
+				if inner.begins_with("'") or inner.begins_with('"'):
+					# 内联字典：带 text 的按字面展开（内核会为它生成独立物件），
+					# 纯标记（只有 tags 等）零宽跳过，不占格。
+					var show := VariantLenientParser.inline_text(inner)
+					for k in show.length():
+						var sc := show[k]
+						if sc == '&' or sc == '\n':
+							width = maxi(width, x)
+							y += 1
+							max_y = maxi(max_y, y)
+							x = 0
+							continue
+						var sk := 'blank' if sc == '＿' else ('block' if sc == '`' else 'text')
+						cells.append({'ch': sc, 'pos': Vector2i(x, y), 'kind': sk, 'solid': sk != 'blank'})
+						x += 1
+					last = show.substr(show.length() - 1) if show.length() > 0 else ''
+					i = close + 1
+					continue
 		last = ch
 		if ch == '&' or ch == '\n':
 			width = maxi(width, x)
 			y += 1
 			max_y = maxi(max_y, y)
 			x = 0
+			i += 1
 			continue
 		var kind := 'blank' if ch == '＿' else ('block' if ch == '`' else 'text')
 		cells.append({'ch': ch, 'pos': Vector2i(x, y), 'kind': kind, 'solid': kind != 'blank'})
 		x += 1
+		i += 1
 	width = maxi(width, x)
 	max_y = maxi(max_y, y)
 	if last == '&' or last == '\n':
 		max_y -= 1
 	return {'cells': cells, 'size': Vector2i(width, max_y + 1)}
 
-static func contains_cell(source: String, origin: Vector2i, cell: Vector2i) -> bool:
+## 从 start 处的 '{' 找配对 '}'（引号内不计数），找不到返回 -1
+static func _scan_brace(source: String, start: int) -> int:
+	var depth := 1
+	var j := start + 1
+	var quote := ''
+	while j < source.length():
+		var c := source[j]
+		if quote != '':
+			if c == quote:
+				quote = ''
+		elif c == '\'' or c == '"':
+			quote = c
+		elif c == '{':
+			depth += 1
+		elif c == '}':
+			depth -= 1
+			if depth == 0:
+				return j
+		j += 1
+	return -1
+
+static func contains_cell(source: String, origin: Vector2i, cell: Vector2i, include_blank: bool = false) -> bool:
 	var local := cell - origin
 	for entry in layout(source)['cells']:
-		if bool(entry['solid']) and entry['pos'] == local:
+		if (include_blank or bool(entry['solid'])) and entry['pos'] == local:
 			return true
 	return false
 

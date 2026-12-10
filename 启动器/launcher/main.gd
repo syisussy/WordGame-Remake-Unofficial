@@ -15,7 +15,7 @@ const META_FILE := "元数据.json"
 const HINT_FILE := "提示表.json"
 const MAPS_DIR_NAME := "地图组"
 const ARCHIVE_DIR_NAME := "存档"
-const DATA_FILE := "data.json"
+const DATA_FILE := "save_data.json"
 const GAME_EXE := "run_game.exe"
 const GAME_RUNTIME := "godot.exe"
 const GAME_PCK := "run_game.pck"
@@ -243,7 +243,7 @@ func _build_header() -> Control:
 	debug_button.toggle_mode = true
 	debug_button.button_pressed = Launcher.debug
 	debug_button.toggled.connect(_on_debug_toggled)
-	debug_button.tooltip_text = "寫進 run_level.json 的 debug 標記：\n開 = 內核存檔只進內存、忽略 data.json 續檔（創作測試用）\n關 = 正常遊玩，存檔照常落盤"
+	debug_button.tooltip_text = "寫進 run_level.json 的 debug 標記：\n開 = 內核存檔只進內存（創作測試用）\n關 = 正常遊玩，存檔照常落盤"
 	head.add_child(debug_button)
 
 	var settings_btn := _button("設置")
@@ -1009,12 +1009,12 @@ func _refresh_saves() -> void:
 	var data_exists := FileAccess.file_exists(data_path)
 	if data_exists:
 		var data = _read_json(data_path)
-		if data is Dictionary:
-			save_info_label.text = "續玩進度：" + str(data.get("level_id", "?"))
+		if data is Dictionary and data.has("map"):
+			save_info_label.text = "存檔回退點：" + str(data.get("map", "?"))
 		else:
-			save_info_label.text = "data.json 格式異常"
+			save_info_label.text = "save_data.json 格式異常"
 	else:
-		save_info_label.text = "無續玩進度"
+		save_info_label.text = "無存檔回退點"
 
 	clear_saves_button.disabled = entries.is_empty()
 	clear_data_button.disabled = not data_exists
@@ -1365,7 +1365,7 @@ func _clear_saves() -> void:
 	if count == 0:
 		status("此圖沒有可清除的存檔")
 		return
-	_confirm("清空本圖存檔", "將刪除 %d 份單關卡存檔（不動 data.json 續玩進度）。\n\n%s" \
+	_confirm("清空本圖存檔", "將刪除 %d 份單關卡存檔（不動 save_data.json 回退點）。\n\n%s" \
 			% [count, archive_dir],
 			func():
 				var removed := 0
@@ -1387,7 +1387,7 @@ func _clear_data_json() -> void:
 	if not FileAccess.file_exists(path):
 		status("沒有續玩進度可清除")
 		return
-	_confirm("清除續玩進度", "將刪除 data.json，下次啟動會從此包的 main 關卡重新開始。\n\n" + path,
+	_confirm("清除存檔回退點", "將刪除 save_data.json，遊戲內 load 會改為回入口關卡。\n\n" + path,
 			func():
 				if DirAccess.remove_absolute(path) != OK:
 					status("清除失敗：" + path)

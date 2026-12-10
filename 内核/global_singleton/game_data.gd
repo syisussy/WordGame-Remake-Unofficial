@@ -117,6 +117,37 @@ var zh_cn: bool = false:
 
 var _t_to_s_cache: Dictionary = {}
 
+# ---------------- 自定义用词替换（原版 cn_text:AB） ----------------
+## 原版机制：内联 tags 里的 'cn_text:AB' 声明「简体模式下把所有字面 A 替换成 B」，
+## 处理的是繁简「用词习惯」差异而非字形差异（空白鍵→空格鍵、咖哩→咖喱）。
+## 必须在繁简字形转换之前应用，替换出来的目标字才会继续参与繁→簡转换。
+var cn_text_map: Dictionary = {}
+
+## 登记一条 'cn_text:AB' 声明，返回是否新增/变更。
+func register_cn_text(spec: String) -> bool:
+	if not spec.begins_with('cn_text:'):
+		return false
+	var pair := spec.substr(8)
+	if pair.length() < 2:
+		return false
+	var from := pair[0]
+	var to := pair[1]
+	if cn_text_map.get(from, '') == to:
+		return false
+	cn_text_map[from] = to
+	_t_to_s_cache.clear()
+	return true
+
+## 按自定义表逐字替换（只在简体模式、繁简转换之前走）
+func _apply_cn_text(text: String) -> String:
+	if cn_text_map.is_empty():
+		return text
+	var s := ""
+	for i in text.length():
+		var ch := text[i]
+		s += cn_text_map.get(ch, ch)
+	return s
+
 func read_ts_dictionary() -> void:
 	if not FileAccess.file_exists(TS_PATH):
 		printerr("[繁简转换] 找不到对照表 " + TS_PATH + "，繁简转换不可用")
@@ -131,15 +162,17 @@ func read_ts_dictionary() -> void:
 		ts_dictionary[pair[0]] = pair[1][0]
 	print("[繁简转换] 对照表载入完成，{0} 组字对".format([ts_dictionary.size()]))
 
-## 繁→簡逐字转换。渲染层每次重绘都会调，整串结果缓存避免逐字循环
+## 繁→簡逐字转换。渲染层每次重绘都会调，整串结果缓存避免逐字循环。
+## 顺序固定：先自定义用词替换（cn_text:AB），再做字形繁→簡。
 func t_to_s(text: String) -> String:
 	if not zh_cn or text.is_empty():
 		return text
 	if _t_to_s_cache.has(text):
 		return _t_to_s_cache[text]
+	var src := _apply_cn_text(text)
 	var s := ""
-	for i in text.length():
-		var ch := text[i]
+	for i in src.length():
+		var ch := src[i]
 		s += ch if ch in ts_white_list else ts_dictionary.get(ch, ch)
 	_t_to_s_cache[text] = s
 	return s
@@ -459,10 +492,11 @@ func switch_map(map_name: String):
 	# game._ready 按 pending_level_id 载入（存档或全新）
 	MapLoader.switch_map(map_name)
 
-## 强制读档（解释器 load 指令收口）：原地重建当前地图不切场景——
-## 存档/<level_id>.json 有记录按存档重建，没有就读原地图数据全新重开
+## 读档（解释器 load 指令收口）：按 save_data.json 的回退点切图读档——
+## 有回退点则切到那张图、按存档重建并还原全局变量；
+## 无回退点则回入口图全新进入（全局变量不回退）
 func reload_map():
-	MapLoader.reload_in_place()
+	MapLoader.load_from_save_point()
 
 
 

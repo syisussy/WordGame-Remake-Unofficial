@@ -23,11 +23,19 @@ const sounds_pitch: Dictionary[String, float] = {
 
 
 ## 打字机产出物的标记标签（原版 "typed" 组的等价物）：
-## 自建片段物件与无 tags 的匿名物件都带它，clear('') 靠它找回产出物
+## 打字机生成 / 挪到打字位的物件都带它，clear('') 靠它找回产出物。
+## {物件名} 默认带它，清场时匿名物件释放、具名物件移到界外；:not_typed 才会留下。
 const typed_marker: String = '_typed'
 
+## 退出标记：tags 或 {物件名:not_typed} 里写它 = 这件产物不参与 clear_type 回收。
+## 只作开关用，本身不会写进物件 tags。
+const opt_out_marker: String = 'not_typed'
+
+## clear_type 回收有名物件时的停放格（界外，保留数据待 '$' 引用）
+const park_cell: Vector2i = Vector2i(-10, -10)
+
 ## '|' 停顿符号的 tick 数; 原版 wait_count = 6 (帧)
-const pause_ticks: int = 2
+const pause_ticks: int = 1
 
 ## 开场延迟：新会话开始后先空转这么多 tick 才落第一个字。
 ## 原版默认是 0（第一拍就落字，无任何延迟）；这里只保留选项覆盖能力，
@@ -148,7 +156,8 @@ func _exit_tree() -> void:
 ## ------------------------------------------------------------------
 
 ## 把 text 解析成令牌流。花括号/尖括号配对扫描（引号内的不计数）。
-## {} 内容以引号开头 -> str_to_var 字典（行内参数/匿名物件）；否则物件名。
+## {} 内容以引号开头 -> 行内字典（行内参数/匿名物件）；否则物件名。
+## 全角 Ｍ 是 {player:not_typed} 的缩写：传送玩家且不被 clear_type 连带回收。
 func _parse_tokens(raw: String) -> Array:
 	var result: Array = []
 	var i := 0
@@ -162,13 +171,21 @@ func _parse_tokens(raw: String) -> Array:
 				continue
 			var inner := raw.substr(i + 1, close - i - 1).strip_edges()
 			if inner.begins_with('\'') or inner.begins_with('"'):
-				var spec = str_to_var('{'+inner+'}')
+				var spec = _parse_inline_dict(inner)
 				if spec is Dictionary:
 					result.append({'t': 'inline', 'spec': spec})
 				else:
-					printerr('[打字机] 行内字典解析失败: ' + inner)
+					# 解析失败也不能静默吞字：整段（含花括号）按普通字符落地
+					printerr('[打字机] 行内字典解析失败，按字面处理: ' + inner)
+					for k in range(i, close + 1):
+						result.append({'t': 'char', 'ch': raw[k]})
 			else:
-				result.append({'t': 'item_ref', 'name': inner})
+				# {player} 默认补 _typed；{player:not_typed} 仅这次引用不补，
+				# 后缀本身是控制开关，不参与节点名查找，也不会落入 tags。
+				var colon := inner.rfind(':')
+				var opt_out := colon > 0 and inner.substr(colon + 1).strip_edges() == opt_out_marker
+				var ref_name := inner.substr(0, colon).strip_edges() if opt_out else inner
+				result.append({'t': 'item_ref', 'name': ref_name, 'not_typed': opt_out})
 			i = close + 1
 			continue
 		if ch == '<':
@@ -186,6 +203,10 @@ func _parse_tokens(raw: String) -> Array:
 				result.append({'t': 'char', 'ch': ch})
 			i = close + 1
 			continue
+		if ch == 'Ｍ':
+			result.append({'t': 'item_ref', 'name': 'player', 'not_typed': true})
+			i += 1
+			continue
 		if ch == '\n' or ch == '&':
 			result.append({'t': 'newline'})
 			i += 1
@@ -197,6 +218,146 @@ func _parse_tokens(raw: String) -> Array:
 		result.append({'t': 'char', 'ch': ch})
 		i += 1
 	return result
+
+## 解析行内字典。Godot 的 str_to_var 只认双引号字符串，而原版 .world 的
+## 数据是 Python repr（单引号，如 {'text': '哩', 'tags':['cn_text:哩喱']}），
+## 直接喂会返回 null 并把整段内容丢掉。所以先走 str_to_var 快路径，
+## 失败再用手写的宽松解析器兜底（单/双引号、裸键、嵌套数组字典、True/False/None）。
+func _parse_inline_dict(inner: String) -> Variant:
+	var strict = str_to_var('{' + inner + '}')
+	if strict is Dictionary:
+		return strict
+	if not inner.contains(':'):
+		return null   # 不像字典（如 {'broken'}），别当空字典静默吃掉
+	var p := {'src': '{' + inner + '}', 'i': 0}
+	var v = _lenient_value(p)
+	return v if v is Dictionary else null
+
+func _lenient_skip_ws(p: Dictionary) -> void:
+	var src: String = p['src']
+	var i: int = p['i']
+	while i < src.length():
+		var c := src[i]
+		if c != ' ' and c != '\t' and c != '\n' and c != '\r':
+			break
+		i += 1
+	p['i'] = i
+
+func _lenient_value(p: Dictionary) -> Variant:
+	_lenient_skip_ws(p)
+	var src: String = p['src']
+	var i: int = p['i']
+	if i >= src.length():
+		return null
+	var c := src[i]
+	if c == '{':
+		return _lenient_dict(p)
+	if c == '[':
+		return _lenient_array(p)
+	if c == '\'' or c == '"':
+		return _lenient_string(p)
+	var start: int = i
+	while i < src.length():
+		var d := src[i]
+		if d == ',' or d == '}' or d == ']' or d == ':' or d == ' ' or d == '\t' or d == '\n' or d == '\r':
+			break
+		i += 1
+	var raw := src.substr(start, i - start)
+	p['i'] = i
+	match raw:
+		'true', 'True':
+			return true
+		'false', 'False':
+			return false
+		'None', 'null', '':
+			return null
+	if raw.is_valid_int():
+		return int(raw)
+	if raw.is_valid_float():
+		return float(raw)
+	return raw
+
+func _lenient_string(p: Dictionary) -> String:
+	var src: String = p['src']
+	var i: int = p['i']
+	var quote := src[i]
+	i += 1
+	var out := ''
+	while i < src.length():
+		var c := src[i]
+		if c == '\\' and i + 1 < src.length():
+			var nxt := src[i + 1]
+			match nxt:
+				'n':
+					out += '\n'
+				't':
+					out += '\t'
+				'r':
+					out += '\r'
+				_:
+					out += nxt
+			i += 2
+			continue
+		if c == quote:
+			i += 1
+			break
+		out += c
+		i += 1
+	p['i'] = i
+	return out
+
+func _lenient_dict(p: Dictionary) -> Dictionary:
+	var out := {}
+	var src: String = p['src']
+	p['i'] = int(p['i']) + 1   # 跳过 '{'
+	_lenient_skip_ws(p)
+	var i: int = p['i']
+	if i < src.length() and src[i] == '}':
+		p['i'] = i + 1
+		return out
+	while i < src.length():
+		var key = _lenient_value(p)
+		_lenient_skip_ws(p)
+		i = p['i']
+		if i >= src.length() or src[i] != ':':
+			break
+		p['i'] = i + 1
+		var val = _lenient_value(p)
+		out[str(key)] = val
+		_lenient_skip_ws(p)
+		i = p['i']
+		if i < src.length() and src[i] == ',':
+			p['i'] = i + 1
+			continue
+		break
+	_lenient_skip_ws(p)
+	i = p['i']
+	if i < src.length() and src[i] == '}':
+		p['i'] = i + 1
+	return out
+
+func _lenient_array(p: Dictionary) -> Array:
+	var out: Array = []
+	var src: String = p['src']
+	p['i'] = int(p['i']) + 1   # 跳过 '['
+	_lenient_skip_ws(p)
+	var i: int = p['i']
+	if i < src.length() and src[i] == ']':
+		p['i'] = i + 1
+		return out
+	while i < src.length():
+		out.append(_lenient_value(p))
+		_lenient_skip_ws(p)
+		i = p['i']
+		if i < src.length() and src[i] == ',':
+			p['i'] = i + 1
+			continue
+		break
+	_lenient_skip_ws(p)
+	i = p['i']
+	if i < src.length() and src[i] == ']':
+		p['i'] = i + 1
+	return out
 
 ## 从 start 起找与 open 配对的 close（引号内不计数），找不到返回 -1
 func _scan_pair(raw: String, start: int, open_ch: String, close_ch: String) -> int:
@@ -274,13 +435,30 @@ func _tags_from(option: Dictionary) -> Array:
 		arr.append(str(t))
 	return arr
 
+## 产出物件的 tags 归一：默认补 typed_marker，让 clear_type 能找回它。
+## not_typed 插入物不挂任何打字机 tag。
+func _normalize_typed_tags(tags_in) -> Array:
+	var out: Array = []
+	var opt_out := false
+	if tags_in is Array or tags_in is PackedStringArray:
+		for t in tags_in:
+			var s := str(t)
+			if s.is_empty():
+				continue
+			if s == opt_out_marker:
+				opt_out = true
+				continue
+			if not out.has(s):
+				out.append(s)
+	if opt_out:
+		return []
+	if not out.has(typed_marker):
+		out.push_front(typed_marker)
+	return out
+
 ## 产出物件的 tags：marker + 会话标签（去重、去空串）
 func _session_item_tags() -> Array:
-	var out: Array = [typed_marker]
-	for t in session_tags:
-		if t != '' and not out.has(t):
-			out.append(t)
-	return out
+	return _normalize_typed_tags(session_tags)
 
 ## ------------------------------------------------------------------
 ## 物件生成
@@ -333,11 +511,15 @@ func _squeeze_overlap(cell: Vector2i, except: Item) -> void:
 ## 这是"接管"不是"走过去"：先断开拉拽、停掉进行中的移动/跳跃补间，
 ## 目标格有别的物件就挤开。不接管补间的话，旧 tween 会在下一帧
 ## 把刚摆好的物件拽回原处——表现就是插入物件时"卡一下"。
-func _teleport_item(it: Item, cell: Vector2i) -> void:
+func _teleport_item(it: Item, cell: Vector2i, mark_typed: bool = true) -> void:
 	it.unpull()
 	it.cancel_move()
 	_squeeze_overlap(cell, it)
 	it.pos = cell
+	# 挪到打字位的已有物件同样算打字机产出；{名字:not_typed} 或物件 tags 里的
+	# not_typed 都会跳过本次补标，且不会把 not_typed 本身写进物件。
+	if mark_typed:
+		it.tags.append_array(_session_item_tags())
 
 ## 字面第一行的宽度（格数）：'\n'/'&' 之前每个字符占一格。
 ## 空字面的物件也占一格——否则打字位不前进，后面的字会和它叠在同格里。
@@ -371,6 +553,24 @@ func _begin_segment() -> void:
 ## 令牌消费
 ## ------------------------------------------------------------------
 
+## 吸收内联 tags 里的 'cn_text:AB' 声明（原版用词替换，如 空白→空格 / 咖哩→咖喱）。
+## 仅当 tags 全部是这类声明时返回 true —— 此时整个 {} 是零宽标记：不切段、不落字。
+func _absorb_cn_tags(tags) -> bool:
+	if not (tags is Array) or tags.is_empty():
+		return false
+	var all_meta := true
+	var added := false
+	for t in tags:
+		var s := str(t)
+		if s.begins_with('cn_text:'):
+			if GameData.register_cn_text(s):
+				added = true
+		else:
+			all_meta = false
+	if added:
+		GameData.refresh_translation()
+	return all_meta
+
 func _consume(token: Dictionary) -> void:
 	match token['t']:
 		'char':
@@ -403,11 +603,15 @@ func _consume(token: Dictionary) -> void:
 			if it == null:
 				printerr('[打字机] 插入物件未找到: ' + token['name'])
 				return
-			_teleport_item(it, cursor)
+			_teleport_item(it, cursor, not bool(token.get('not_typed', false)))
 			cursor.x += _first_line_width(it.text)
+			_play_typing_se()
 		'inline':
-			_end_segment()
 			var spec: Dictionary = token['spec']
+			# 'cn_text:AB' 声明：零宽标记（不切段、不落字），只登记用词替换规则
+			if not spec.has('text') and _absorb_cn_tags(spec.get('tags', [])):
+				return
+			_end_segment()
 			if spec.has('text'):
 				# 匿名物件：参数 = 会话默认 ⊕ 行内待应用 ⊕ spec
 				var opts := item_opts.duplicate()
@@ -415,14 +619,19 @@ func _consume(token: Dictionary) -> void:
 				opts.merge(_filter_item_params(spec), true)
 				pending_opts = {}
 				var txt := str(spec.get('text', ''))
-				var tags_v: Array = spec.get('tags', []) if spec.get('tags', []) is Array else []
-				if tags_v.is_empty():
-					# 用户没打标签：登记为产出物（clear 可删）；
-					# 显式 tags = 用户想保留，原样使用不追加任何标记
-					tags_v = _session_item_tags()
+				var own_tags = spec.get('tags', []) if spec.get('tags', []) is Array else []
+				# 行内写了 tags 就**整份替换**会话标签，不做合并（原版语义，勿改）。
+				# 这是原版做「驻留」的手段：{'name':'出','text':'出','tags':['出']}
+				# 这类物件拿不到外层 type 的 tags，于是 clear_type "a" 按 a 扫不到它，
+				# 字就留在场上（第一章「也應該要出去」就是靠这个）。
+				# 代价是行内写了 tags 却忘了带上外层标签的物件会漏清
+				# （咖哩那个「哩」就是原版自己漏写的），这属于数据侧问题，由写法解决。
+				var tags_v: Array = _normalize_typed_tags(own_tags) if not (own_tags as Array).is_empty() else _session_item_tags()
 				_squeeze_overlap(cursor, null)
+				_absorb_cn_tags(tags_v)   # 带 text 的内联写法也顺带登记用词替换
 				_spawn_item(txt, cursor, opts, tags_v, str(spec.get('name', '')))
 				cursor.x += _first_line_width(txt)
+				_play_typing_se()
 			else:
 				# 片段参数切换：无 text 键的字典 = 之后的新片段应用这些参数
 				pending_opts = _filter_item_params(spec)
@@ -497,8 +706,18 @@ func _tick(tick_count: int) -> void:
 		return
 	if tick_count % typing_speed != 0:
 		return
-	_consume(tokens[token_index])
-	token_index += 1
+	# 换行是零宽令牌：不占打字间隔，同一拍内连续消费，
+	# 直到消费到一个"占拍"的令牌（字 / 停顿 / 物件插入 / 内联生成）为止。
+	# 旧实现每个令牌都占一拍，换行后下一行首字要多等 typing_speed 个 tick，
+	# 表现为换行处"卡一下"、整段节奏被拖慢。
+	while token_index < tokens.size():
+		var tk: Dictionary = tokens[token_index]
+		_consume(tk)
+		token_index += 1
+		if tk['t'] != 'newline':
+			break
+		if pause_count > 0:
+			break
 	if token_index >= tokens.size():
 		_finish_typing()
 
@@ -604,8 +823,8 @@ func _play_typing_se() -> void:
 		p.pitch_scale = sounds_pitch[str(st)]
 
 ## 清除打字文本（原版 clear_typed / delete_text_by_tag 等价）。
-## tag 空串清全部产出物；非空按标签扫场上物件删除——
-## 用户手工打的同名标签物件也会被删（标签即清除范围）
+## tag 空串清全部产出物；非空按标签扫场上物件回收——
+## 用户手工打的同名标签物件也会被扫到（标签即清除范围）
 func clear(tag: String) -> void:
 	if tag == '':
 		_free_items_by_tag(typed_marker)
@@ -619,13 +838,20 @@ func clear(tag: String) -> void:
 	_free_anim()
 	_release_wait()
 
-## 按标签扫场上物件并删除
+## 按标签扫场上物件并回收：
+## 无名（引擎自动命名 '@Item@N'）= 动态产物 → 移出视野后释放；
+## 有名 = 关卡里指定的实物 → 只停到界外，不释放（数据保留，可被 '$' 再引用）。
 func _free_items_by_tag(tag: String) -> void:
 	if GameData.base_map == null or not is_instance_valid(GameData.base_map):
 		return
 	for it in GameData.base_map.Items.get_children():
 		if it is Item and it.tags.has(tag):
-			it.queue_free()
+			it.pos = park_cell   # 先移出视野（queue_free 帧末才生效）
+			# 回收即脱离打字机：摘掉 _typed，否则有名物件被 '&' 引用回场后
+			# 仍算产出物，会被下一次 clear('') 误清。
+			it.tags.erase(typed_marker)
+			if it.is_anonymous():
+				it.queue_free()
 
 ## is_dialog_end 确认清场：原版无此机制（打字机从不自己清场），
 ## 清场一律走 clear()/clear_type 指令

@@ -280,10 +280,17 @@ func reload(run_on_start: bool = true) -> void:
 	init_plot(plot_table)
 	GameData.base_map = self
 	GameData.interpreter = $Items
+
 	for child in Items.get_children():
 		child.compile(child.command_list)
+		if child.commands_data['on_init_pos'] != -1 and run_on_start: # 新加的 init 事件段，抢在最早的时候执行，第一帧开始前完成
+			child.execute('on_init')
+	GameData.interpreter._tick(GameData._tick_)
+
+	for child in Items.get_children():
 		if run_on_start:
 			child.execute('on_start')
+
 	# 物件全部建立后再编译成句规则，规则里的物件名才能解析
 	compile_arrange(effective_arrange_table)
 

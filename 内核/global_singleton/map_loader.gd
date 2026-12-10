@@ -7,17 +7,20 @@ extends Node
 ##            ├─ 地图组/<level_id>.json {player_init_data, items_init_table,
 ##            │     effective_arrange_table, pack_table, unpack_table, plot_table}
 ##            ├─ 外置资源/sounds/{se,bgm} textures animations
-##            ├─ 存档/<level_id>.json
-##            └─ data.json（当前地图进度，优先级高于单关卡存档）
+##            ├─ 存档/<level_id>.json（单关卡存档）
+##            └─ save_data.json（只有 {"map": "地图名"}，存档回退点）
 ## 启动流程：启动器（外部进程）把地图包路径写进
 ## 文档/Word Game Redo/run_level.json → boot 场景读本文件 →
 ## load_pack() 解析+注册资源 → game 场景按存档/地图组数据建图。
-## 存档语义（用户定案）：
-##   游戏从不自己进行保存——唯一写入 存档/<level_id>.json 的入口是
-##   解释器 save 指令（地图作者在脚本里手动插入）；load 指令强制
-##   重载当前地图的最后一条记录。
-##   data.json 只在玩家退出游戏时自动写一次（独立于所有单关卡存档），
-##   level_id 字段即"当前地图名称"——下次启动 boot 按它续玩。
+## 存档语义（用户 2026-12-11 定案，勿回退）：
+##   - data.json 已废除，没有兼容读法；退出不写任何存档文件。
+##   - save 指令：详情写 存档/<level_id>.json；同时把回退点
+##     {"map": level_id} 写进包根 save_data.json。
+##   - load 指令 = 回退点：读 save_data.json.map → 切到那张图并
+##     按该图存档重建（全局变量随之回退）；没存档则回入口图全新进入。
+##   - 切图（switch_map）绝不回退全局变量；只有 load 才回退。
+##   - has_save 检查 save_data.json 是否存在；off_save/on_save/
+##     save_gvar/load_gvar 等指令已取消。
 
 const BASE_DIR_NAME := 'Word Game Redo'
 
@@ -28,19 +31,21 @@ var metadata: Dictionary = {}
 ## boot / switch_map 设置的目标关卡 id，game 场景 _ready 时消费
 var pending_level_id: String = ''
 ## run_level.json 的 "main_map" 选项（String，null/缺省 = 不生效）：
-## 非空时忽略 元数据.main 和 data.json 续档，启动直接进这张图
+## 非空时忽略 元数据.main，启动直接进这张图
 var main_map: String = ''
 ## run_level.json 的 "debug" 选项（bool，默认 false）：开启时一切保存
-## 不落盘——save 进内存（debug_archives）、退出快照跳过，进程结束
-## 自然清空；load/clear_save 也只操作内存；另开文件日志
+## 不落盘——save 进内存（debug_archives），进程结束自然清空；
+## load/clear_save 也只操作内存；另开文件日志
 ## （Documents/Word Game Redo/Logs/log_<启动时间>.txt）+ 解锁 F2 控制台
 var debug_mode: bool = false
 ## debug 模式的内存存档表 {level_id: collect_save 结果}
 var debug_archives: Dictionary = {}
-
-## 自动保存开关（off_save / on_save 指令切换）：只管 data.json 退出快照。
-## save 指令的单关卡存档、debug 内存存档都不受它影响
-var auto_save: bool = true
+## debug 模式的回退点（save_data.json 的内存替身）：save 时设为当前 level_id
+var debug_save_map: String = ''
+## load 专用一次性标记：restore = 本次读档要还原全局变量；
+## fresh = 没有回退点时强制全新进入（game._ready 读完即清）
+var load_restore_vars: bool = false
+var load_fresh: bool = false
 
 ## 玩家读档开关（off_load / on_load 指令切换）：只拦 Ctrl+Z 玩家快捷键
 ## （me.gd 的读档输入检测），脚本里的 load 指令 / death 界面的"继续"不受影响
@@ -59,13 +64,10 @@ func base_dir() -> String:
 func run_level_path() -> String:
 	return base_dir().path_join('run_level.json')
 
-func data_json_path() -> String:
-	return pack_root.path_join('data.json')
-
-## 全局变量持久化文件（save_gvar / load_gvar 指令）：包根 save_vars.bin
-## （内容是 JSON——与整套存档体系同一序列化方式，扩展名沿用作者习惯叫法）
-func gvars_path() -> String:
-	return pack_root.path_join('save_vars.bin')
+## 回退点文件：只有 {"map": "地图名"}，由 save 指令写入；
+## load 读它决定切到哪张图读档，has_save 以它的存在性判定有无存档
+func save_data_path() -> String:
+	return pack_root.path_join('save_data.json')
 
 func archive_dir() -> String:
 	return pack_root.path_join('存档/')
@@ -220,18 +222,46 @@ func _scan_external_dir(dir: DirAccess, target: Dictionary, exts: Array,
 
 # ---------- 存档 ----------
 
-## 选定关卡存档：data.json 退出快照（level_id 匹配）优先 >
-## 存档/<level_id>.json（save 指令的产物）> 空（全新）
+## 取指定关卡的单关卡存档（存档/<level_id>.json）；没有则返回空字典。
+## data.json 退出快照已废除，这里不再做任何兼容读取
 func pick_save(level_id: String) -> Dictionary:
 	if pack_root == '':   # 未加载地图包（兜底图）：无存档体系
 		return {}
-	var data = read_json(data_json_path())
-	if data is Dictionary and str(data.get('level_id', '')) == level_id:
-		return data
+	if debug_mode:
+		var mem = debug_archives.get(level_id)
+		return mem if mem is Dictionary else {}
 	var archive = read_json(archive_dir().path_join(level_id + '.json'))
 	if archive is Dictionary:
 		return archive
 	return {}
+
+
+## 回退点：save_data.json 里记的地图名（调试模式读内存替身）。
+## 文件不存在 / 字段缺失 / 类型不对都返回空字符串
+func read_save_map() -> String:
+	if debug_mode:
+		return debug_save_map
+	var data = read_json(save_data_path())
+	if data is Dictionary and data.has('map'):
+		return str(data['map'])
+	return ''
+
+
+## 是否有存档 = 包根存在 save_data.json（调试模式看内存回退点）
+func has_save() -> bool:
+	if debug_mode:
+		return debug_save_map != ''
+	return pack_root != '' and FileAccess.file_exists(save_data_path())
+
+
+## 写入回退点 save_data.json：只写 {"map": 地图名}（调试模式只进内存）
+func write_save_map(level_id: String) -> void:
+	if debug_mode:
+		debug_save_map = level_id
+		return
+	if pack_root == '':
+		return
+	write_json(save_data_path(), {'map': level_id})
 
 ## 采集运行中地图的状态 → 存档 Dictionary（对照文档 data.json 结构；
 ## schedule 为解释器运行态快照，预留字段暂存 {}）
@@ -283,29 +313,20 @@ func collect_save(base_map: BaseMap) -> Dictionary:
 		'schedule': {},
 	}
 
-## 进图/存档：把当前地图状态写 data.json。data.json 的唯一写入时机 =
-## 玩家退出游戏（save_exit_snapshot），永远记录"退出那一刻玩的图"
-func write_data_json(base_map: BaseMap) -> void:
-	if debug_mode:   # debug 模式：退出快照也是保存，不落盘
-		return
-	if not auto_save:   # off_save：作者关掉了自动保存（data.json 专属，单关卡存档照常）
-		return
-	if pack_root == '':   # 未加载地图包（兜底图）：不落盘
-		return
-	write_json(data_json_path(), collect_save(base_map))
-
-## 切图落盘：当前地图状态写 存档/<level_id>.json（唯一调用方 = save 指令）。
-## debug 模式不落盘，只进内存表（load/clear 同样走内存），进程结束即清
+## 保存：当前地图详情写 存档/<level_id>.json，回退点写 save_data.json。
+## 唯一调用方 = save 指令；debug 模式两样都只进内存，进程结束即清
 func save_current_archive(base_map: BaseMap) -> void:
 	if GameData.level_id.is_empty():
 		return
+	var snapshot := collect_save(base_map)
 	if debug_mode:
-		debug_archives[GameData.level_id] = collect_save(base_map)
+		debug_archives[GameData.level_id] = snapshot
+		debug_save_map = GameData.level_id
 		print('[debug] 保存只进内存（不落盘）: ', GameData.level_id)
 		return
 	DirAccess.make_dir_recursive_absolute(archive_dir())
-	write_json(archive_dir().path_join(GameData.level_id + '.json'),
-			collect_save(base_map))
+	write_json(archive_dir().path_join(GameData.level_id + '.json'), snapshot)
+	write_save_map(GameData.level_id)
 
 ## 清除指定地图的单关卡存档（存档/<id>.json）。返回是否真的删了文件。
 ## debug 模式只清内存表
@@ -337,26 +358,14 @@ func clear_all_archives(keep_id: String = '') -> int:
 				removed += 1
 	return removed
 
-## 退出快照：玩家退出游戏时自动写 data.json（独立于所有单关卡存档）。
-## base_map 不存在（还在 boot / 切图间隙）就跳过，别把空状态盖掉旧快照
-func save_exit_snapshot() -> void:
-	if GameData.base_map == null or not is_instance_valid(GameData.base_map):
-		return
-	write_data_json(GameData.base_map)
-
-## 退出游戏（Esc 菜单"想離開旅程"走这个）：先补退出快照再退
+## 退出游戏（Esc 菜单"想離開旅程"走这个）：直接退，不写任何存档文件。
+## data.json 退出快照已废除，save 指令是唯一落盘入口
 func quit_game() -> void:
-	save_exit_snapshot()
 	get_tree().quit()
-
-func _notification(what: int) -> void:
-	# 点窗口 X / Alt+F4：通知传播阶段同步写快照，之后树才真正退出
-	if what == NOTIFICATION_WM_CLOSE_REQUEST:
-		save_exit_snapshot()
 
 ## 切图（解释器/菜单层调这个）：游戏从不自动保存——旧图状态留给
 ## 作者手动 save；切 game 场景，game._ready 按 pending_level_id
-## 载入（存档或全新）
+## 载入（存档或全新）。切图不回退全局变量——只有 load 才回退
 func switch_map(level_id: String) -> void:
 	if GameData.switching_maps:
 		return
@@ -372,33 +381,26 @@ func switch_map(level_id: String) -> void:
 	GameData.stop = false
 	GameData.switching_maps = false
 
-## load 指令：原地重建当前地图（不切场景）。存档/<id>.json 有记录 →
-## 按存档重建（续档，不重跑 on_start）；没有 → 读原地图数据（地图组）
-## 全新重建。defer 到帧末执行——解释器此刻正踩在这张图上，不能在
-## 指令执行中途拆自己脚下的地图
-func reload_in_place() -> void:
-	_do_reload_in_place.call_deferred()
+## 入口图 id：main_map（run_level 直进选项）优先，否则元数据.main。
+## 与 boot 启动、load 无存档回退共用同一口径
+func entry_level_id() -> String:
+	if main_map != '':
+		return main_map
+	return str(metadata.get('main', 'home_0'))
 
-func _do_reload_in_place() -> void:
-	var bm = GameData.base_map
-	if bm == null or not is_instance_valid(bm):
-		return
-	var save
-	if debug_mode:
-		# debug 模式只认内存存档（save 没落过盘）
-		save = debug_archives.get(GameData.level_id)
+## load 指令（回退点）：读 save_data.json.map → 切到那张图并按该图存档
+## 重建、还原全局变量；没有回退点 → 回入口图全新进入、全局变量不回退。
+## 走切场景链路（含过场），game._ready 按两个一次性标记决定还原与否
+func load_from_save_point() -> void:
+	var save_map := read_save_map()
+	if save_map != '':
+		load_restore_vars = true
+		load_fresh = false
+		switch_map(save_map)
 	else:
-		save = read_json(archive_dir().path_join(GameData.level_id + '.json'))
-	if not save is Dictionary:
-		save = {}
-	if save.is_empty():
-		# 没有保存记录：读原地图数据全新重开，全局变量归零、重跑 on_start
-		GameData.vars = {}
-		apply_map_data(bm, level_data(GameData.level_id), true)
-	else:
-		# 有记录：按存档重建，先还全局变量再 reload，不重跑 on_start
-		GameData.vars = save.get('gvars', {})
-		apply_map_data(bm, save, false)
+		load_restore_vars = false
+		load_fresh = true
+		switch_map(entry_level_id())
 
 ## 把一份地图数据灌进 BaseMap 并 reload（game._ready 进图 / load 指令
 ## 原地重载共用）。认两种形态：存档（items_table/player）与

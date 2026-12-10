@@ -154,11 +154,12 @@ func _reload() -> void:
 		_fill(kind)
 	_set_status('选中后复制中文名；音效 / 音乐可试听。', EditorTheme.C_MUTED)
 
-## 钉死窗口尺寸并居中（AcceptDialog 会被内容最小尺寸撑大）
+## 钉死窗口尺寸并居中。这里必须走 popup_centered 的逻辑坐标；
+## 不能用 DisplayServer.window_get_size()（物理像素），否则 150% 缩放下会偏移。
 func _pin_size() -> void:
 	var target := Vector2i(920, 660)
 	size = target
-	position = (DisplayServer.window_get_size() - target) / 2
+	popup_centered(target)
 
 func _launcher_project() -> String:
 	var launcher := get_node_or_null('/root/Launcher')

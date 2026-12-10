@@ -224,14 +224,14 @@ func set_tool(t: String) -> void:
 		return
 	set_ghost(str(st.get('text', '?')), st.get('color', Color.WHITE))
 
-## 命中测试与绘制共用内核字面布局；空位与换行控制符不产生可点字格。
+## 命中测试与绘制共用内核字面布局；＿ 虽不画实体字，仍占据物件格。
 ## 返回该格所有物件（按 z 从高到低），供选中与"重叠物件"浮层使用。
 func hit_test(cell: Vector2i) -> Array:
 	var hits := []
 	for it in _items:
 		var pv: Array = it.get('pos', [-99999, -99999])
 		var origin := Vector2i(int(pv[0]), int(pv[1]))
-		if ItemTextLayout.contains_cell(str(it.get('text', '')), origin, cell):
+		if ItemTextLayout.contains_cell(str(it.get('text', '')), origin, cell, true):
 			hits.append(it)
 	var cmp := func(a, b): return _z(a) > _z(b)
 	hits.sort_custom(cmp)
