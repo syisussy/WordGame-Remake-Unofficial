@@ -1,0 +1,6 @@
+[gd_scene format=3 uid="uid://bd5i6q0y1u22y"]
+
+[ext_resource type="Script" uid="uid://rtjbe1icyuyc" path="res://component/script/anonymous_executor.gd" id="1"]
+
+[node name="AnonymousExecutor" type="Node2D" unique_id=1786038489]
+script = ExtResource("1")
