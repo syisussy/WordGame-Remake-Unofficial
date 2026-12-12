@@ -9,13 +9,17 @@ extends Node
 
 const SE_DIR := 'res://sounds/se/'
 
-## 主音量（线性 0~1），写在 Master 总线上——所有音效统一缩放，
-## play/play_at/play_random 的 volume_db 是在它之上的逐次微调。
+## 音效音量（线性 0~1），写在独立的 SE 总线上（Master 的子总线）——
+## 所有音效统一缩放，play/play_at/play_random 的 volume_db 是在它之上的逐次微调。
+## 独立总线的意义：Esc 菜单的「設定音效音量」不能连 BGM 一起调
+## （BGM 走 Music 自己的 BGM 总线，同样挂在 Master 下）。
 ## Sound.volume = 0.5   # 一半音量
 var volume: float = 0.5:
 	set(v):
 		volume = clampf(v, 0.0, 1.0)
-		var bus := AudioServer.get_bus_index('Master')
+		var bus := AudioServer.get_bus_index('SE')
+		if bus < 0:
+			return
 		AudioServer.set_bus_mute(bus, volume <= 0.0)
 		if volume > 0.0:
 			AudioServer.set_bus_volume_db(bus, linear_to_db(volume))
@@ -30,8 +34,15 @@ var _missing_warned: Dictionary = {}
 func _ready() -> void:
 	# 树暂停（Esc 沉思界面）时菜单音效照常出声——否则开菜单的音效刚播就被暂停吃掉
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	# 独立 SE 总线（缺则现场建，挂在 Master 下），音效播放器全部走它
+	var idx := AudioServer.get_bus_index('SE')
+	if idx < 0:
+		idx = AudioServer.bus_count
+		AudioServer.add_bus(idx)
+		AudioServer.set_bus_name(idx, 'SE')
+		AudioServer.set_bus_send(idx, 'Master')
 	_scan_dir(SE_DIR)
-	volume = volume   # 自赋值触发 setter：把声明的主音量真正落到 Master 总线
+	volume = volume   # 自赋值触发 setter：把声明的音量真正落到 SE 总线
 					  # （默认 0.5，之前 setter 只在手动赋值时才跑，启动后一直是满音量）
 
 ## 递归遍历音效目录预载进字典（子文件夹也收录）。
@@ -123,6 +134,7 @@ func play(id: String, volume_db: float = 0.0) -> AudioStreamPlayer:
 		return null
 	var p := AudioStreamPlayer.new()
 	p.stream = stream
+	p.bus = 'SE'
 	p.volume_db = volume_db
 	add_child(p)
 	p.play()
@@ -139,6 +151,7 @@ func play_at(id: String, world_pos: Vector2, volume_db: float = 0.0) -> AudioStr
 		return null
 	var p := AudioStreamPlayer2D.new()
 	p.stream = stream
+	p.bus = 'SE'
 	p.volume_db = volume_db
 	p.max_distance = 1000.0    # 16.7 格内可闻（60px/格）
 	p.global_position = world_pos

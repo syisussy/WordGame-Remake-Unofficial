@@ -24,6 +24,31 @@ var _is_typing := false        # 打字中挡掉全部输入（原版 is_typing 
 @onready var _title_sprite = $options/title/WordSprite
 @onready var _hint_title_sprite = $options/hint_title/WordSprite
 
+# ---------- 状态设置子界面 ----------
+## 与主选项同一套字面画法（draw.gd 自绘 60px 方块字），行内是
+## 「状态名：档位」——状态名本身最多 6 字，冒号是全角
+const WordSpriteScript = preload('res://component/script/draw.gd')
+## 设置行起始高度 / 纵向间距（行数多时压缩间距，避免顶出屏幕）
+const SETTINGS_TOP := 360.0
+const SETTINGS_TOP_MIN := 240.0
+const SETTINGS_ROW_STEP := 80.0
+const SETTINGS_ROW_STEP_MIN := 54.0
+const SETTINGS_NAME_X := 480.0
+const SETTINGS_CURSOR_X := 420.0
+
+## 正在关闭（淡出中）：防止玩家 Esc / 指令 close_esc 重复触发关闭与钩子
+var _closing := false
+var _in_settings := false
+## 设置子界面游标：0..状态数-1 = 状态行；状态数 = 底部「想回到沉思」
+var _settings_index := 0
+var _settings_root: Node2D
+var _settings_title: Node2D
+var _settings_cursor: Node2D
+var _settings_back: Node2D
+var _settings_rows: Array = []
+var _settings_top := SETTINGS_TOP
+var _settings_step := SETTINGS_ROW_STEP
+
 
 var can_push: bool = true
 var can_delete: bool = true
@@ -53,6 +78,7 @@ func _ready() -> void:
 	_hint_title_sprite.text = _dict_str('title')
 	_hint_title_sprite.queue_redraw()
 	_update_cursor_pos()
+	_build_settings_panel()
 	_fade_tween = create_tween()
 	_fade_tween.parallel().tween_method(
 		func(v: float): $ColorRect.material.set_shader_parameter("time", v),
@@ -136,9 +162,27 @@ func _process(_delta: float) -> void:
 	if _is_typing:
 		return   # 原版 is_typing 守卫：打字中连 Esc 关菜单都挡
 	if Input.is_action_just_pressed("沉思"):
-		_on_esc_pressed()
+		# 设置子界面里 Esc = 退回主选项（原版 ui_cancel 关 SettingMenu），
+		# 主菜单里 Esc 才是关掉整个沉思界面
+		if _in_settings:
+			_close_settings()
+		else:
+			_on_esc_pressed()
 		return
 	if not _select_enabled:
+		return
+	if _in_settings:
+		if Input.is_action_just_pressed("下"):
+			_move_settings_cursor(1)
+		elif Input.is_action_just_pressed("上"):
+			_move_settings_cursor(-1)
+		elif Input.is_action_just_pressed("左"):
+			_adjust_setting(-1)
+		elif Input.is_action_just_pressed("右"):
+			_adjust_setting(1)
+		elif Input.is_action_just_pressed("确认|交互"):
+			_confirm_setting()
+		_refresh_settings_text()   # 外部 set_setting / 繁簡快捷键改了值也能跟上
 		return
 	if Input.is_action_just_pressed("下"):
 		_move_cursor(2)
@@ -177,14 +221,137 @@ func _update_cursor_pos() -> void:
 	$options/cursor.position = options[_select_index].position - Vector2(60, 0)
 
 
+# ---------- 状态设置子界面 ----------
+
+## 建骨架（行内容随状态数变化，打开时重建）。挂在 $options 下，
+## 跟随主菜单一起淡入淡出
+func _build_settings_panel() -> void:
+	_settings_root = Node2D.new()
+	_settings_root.name = 'settings_panel'
+	_settings_root.visible = false
+	$options.add_child(_settings_root)
+	_settings_title = _make_word('想調整狀態')
+	_settings_title.position = Vector2(820, 230)
+	_settings_root.add_child(_settings_title)
+	_settings_cursor = _make_word('我')
+	_settings_cursor.position = Vector2(SETTINGS_CURSOR_X, SETTINGS_TOP)
+	_settings_root.add_child(_settings_cursor)
+	_settings_back = _make_word('想回到沉思')
+	_settings_root.add_child(_settings_back)
+
+## 一行字面 = 一个自绘 draw 节点（与场景里 WordSprite 同脚本同画法）
+func _make_word(t: String) -> Node2D:
+	var node = WordSpriteScript.new()
+	node.text = t
+	return node
+
+## 进入设置：主选项整组隐藏，设置行按当前「官方 + 地图自定义」状态重建
+func _open_settings() -> void:
+	_in_settings = true
+	_settings_index = 0
+	_set_options_visible(false)
+	_rebuild_settings_rows()
+	_settings_root.visible = true
+	_update_settings_cursor()
+	_refresh_settings_text()
+
+func _close_settings() -> void:
+	_in_settings = false
+	_settings_root.visible = false
+	_set_options_visible(true)
+	Sound.play('system/SE_S_25_cancel')
+
+## 主菜单元素整组显隐（设置子界面不显示它们）
+func _set_options_visible(on: bool) -> void:
+	for p in ['option_hint', 'option_setting', 'option_back', 'option_leave',
+			'cursor', 'hint_content', 'title', 'hint_title']:
+		$options.get_node(p).visible = on
+
+## 重建设置行。行多（自定义状态多）时压缩间距并整体上移，
+## 保证底部「想回到沉思」仍留在屏幕内
+func _rebuild_settings_rows() -> void:
+	for row in _settings_rows:
+		row.queue_free()
+	_settings_rows.clear()
+	var names := GameData.setting_names()
+	_settings_top = SETTINGS_TOP
+	_settings_step = SETTINGS_ROW_STEP
+	var total := names.size() + 1
+	while total > 1 and _settings_top + (total - 1) * _settings_step > 900.0 \
+			and _settings_step > SETTINGS_ROW_STEP_MIN:
+		_settings_step -= 4.0
+		_settings_top = maxf(SETTINGS_TOP_MIN, _settings_top - 4.0)
+	for i in names.size():
+		var row = _make_word('')
+		row.position = Vector2(SETTINGS_NAME_X, _settings_top + i * _settings_step)
+		_settings_root.add_child(row)
+		_settings_rows.append(row)
+	_settings_back.position = Vector2(SETTINGS_NAME_X,
+			_settings_top + names.size() * _settings_step)
+
+func _update_settings_cursor() -> void:
+	if not _in_settings:
+		return
+	var names := GameData.setting_names()
+	var y := _settings_top + _settings_index * _settings_step
+	if _settings_index >= names.size():
+		y = _settings_back.position.y
+	_settings_cursor.position = Vector2(SETTINGS_CURSOR_X, y)
+
+## 上下选行（含底部回程行；不循环，越界不动）
+func _move_settings_cursor(d: int) -> void:
+	var max_index := GameData.setting_names().size()   # 回程行下标
+	var next := clampi(_settings_index + d, 0, max_index)
+	if next == _settings_index:
+		return
+	_settings_index = next
+	_update_settings_cursor()
+	_play_walk_se()
+
+## 确认键：状态行 = 档位 +1（原版同款，确认也能调）；回程行 = 返回主菜单
+func _confirm_setting() -> void:
+	if _settings_index >= GameData.setting_names().size():
+		_close_settings()
+		return
+	_adjust_setting(1)
+
+## 左右调档（回绕）
+func _adjust_setting(d: int) -> void:
+	var names := GameData.setting_names()
+	if _settings_index >= names.size():
+		return
+	var name: String = names[_settings_index]
+	var opts := GameData.setting_options(name)
+	if opts.size() <= 1:
+		return
+	var next := posmod(GameData.setting_level(name) + d, opts.size())
+	if not GameData.set_setting(name, next):
+		return
+	# 玩家在沉思界面切简体辅助功能 → on_switch_lang（排队的帧会等关掉 esc 才跑）
+	if name == '簡體輔助功能':
+		GameData.dispatch_lang_hook()
+	Sound.play('system/typerwriter_feedpaper_1')
+	_refresh_settings_text()
+
+## 行文本 = 状态名 + "：" + 当前档位。文本没变就不重绘——
+## 设置界面每帧都会调它，让 set_setting / 繁簡快捷键的外部改动能跟上
+func _refresh_settings_text() -> void:
+	var names := GameData.setting_names()
+	for i in mini(_settings_rows.size(), names.size()):
+		var line: String = str(names[i]) + '：' + GameData.get_setting(names[i])
+		if _settings_rows[i].text != line:
+			_settings_rows[i].text = line
+			_settings_rows[i].queue_redraw()
+
+
 ## 选项确认（原版 match now_select_index）
 func _select_option() -> void:
 	match _select_index:
 		0:    # 想沉思一下——打出当前提示文本（数据源 GameData.hint_list）
 			_print_hint()
-		1:    # 想調整狀態——设置菜单（音量等）未做
+		1:    # 想調整狀態——打开状态设置子界面
 			Sound.play('system/typerwriter_feedpaper_2')
-			print('Esc 菜单：设置系统待实现')
+			_open_settings()
 		2:    # 想停止沉思
 			Sound.play('system/SE_S_25_cancel')
 			_on_esc_pressed()
@@ -301,12 +468,23 @@ func _play_walk_se() -> void:
 	Sound.play_random('step/pavement1/', -10.0)
 
 
+## 外部关闭入口（Ui.close_esc / close_esc 指令）。与玩家 Esc 同一条链路
+func request_close() -> void:
+	_on_esc_pressed()
+
+
 func _on_esc_pressed() -> void:
+	if _closing:
+		return
+	_closing = true
 	set_process(false)
 	_select_enabled = false
 	# 关闭即恢复世界 + 解除 BGM 低通（原版 close_menu 的 fade_bgm_esc_menu(false)）
 	GameData.stop = false
 	Music.set_lowpass(false)
+	# on_close_esc：世界已解冻，钩子帧会在下一 tick 执行
+	if GameData.interpreter != null and is_instance_valid(GameData.interpreter):
+		GameData.interpreter.dispatch_hook('on_close_esc')
 	if _fade_tween and _fade_tween.is_valid():
 		_fade_tween.kill()   # 淡入中途关闭：掐掉淡入，防止两条 tween 打架
 	var input_scn: Node2D = $input_key_scn

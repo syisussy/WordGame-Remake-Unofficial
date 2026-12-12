@@ -32,6 +32,7 @@ func _build() -> void:
 		'items': spec.get('items', []),
 		'bindings': spec.get('bindings', []),
 		'resources': spec.get('resources', {}),
+		'custom_macros': spec.get('custom_macros', []),
 		'current_item_id': int(spec.get('current_item_id', -1)),
 	}
 	var expected := str(spec.get('fixed_trigger', ''))

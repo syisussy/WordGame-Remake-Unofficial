@@ -78,6 +78,7 @@ func _on_quick(ch: String) -> void:
 func _open_expanded() -> void:
 	if _expanded_dialog == null:
 		_expanded_dialog = ConfirmationDialog.new()
+		_expanded_dialog.set_meta('editor_local_text_history', true)
 		_expanded_dialog.min_size = Vector2i(900, 560)
 		_expanded_dialog.theme = EditorTheme.create_theme()
 		EditorTheme.style_dialog(_expanded_dialog)

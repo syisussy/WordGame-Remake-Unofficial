@@ -2,7 +2,9 @@ class_name CommandInterpreter
 extends Node
 
 var schedule: Array[Dictionary] = []
+var anonymous_schedule: Array[Dictionary] = []
 
+var _init_mode: bool = true
 
 func include_schedule(object: Item) -> bool:
 	for node in schedule:
@@ -11,17 +13,46 @@ func include_schedule(object: Item) -> bool:
 	return false
 
 
-func append(object: Item, start_pc: int, delay: int):
+## on_exit：这一帧整帧结束（正常跑完 / 出错被作废）时回调，用于 on_kill
+## 这类「脚本跑完才允许继续」的延迟操作；不需要就留 null
+func append(object: Item, start_pc: int, delay: int, on_exit = null):
 	var table = schedule_c.duplicate(true)
 	if delay > 0:
 		table['restart_tick'] = delay + GameData._tick_
 	table['object'] = object
 	table['pc'] = start_pc
 	table['code'] = object.commands_data['code']
+	table['on_exit'] = on_exit
 	schedule.append(table)
 
 
-func get_schedule_table(object: Item, start_pc: int, delay: int) -> Dictionary:
+
+
+func append_anonymous(object: AnonymousExecutor, start_pc: int, delay: int, on_exit = null) -> Dictionary:
+	var table = schedule_c.duplicate(true)
+	if delay > 0:
+		table['restart_tick'] = delay + GameData._tick_
+	table['object'] = object
+	table['pc'] = start_pc
+	table['code'] = object.commands_data['code']
+	table['on_exit'] = on_exit
+	anonymous_schedule.append(table)
+	return table
+
+
+## 创建、编译并执行一个短匿名程序；参数列表存放在帧变量 args 中。
+func anonymous_executor(code: String, args: Array = []) -> AnonymousExecutor:
+	var executor := AnonymousExecutor.new()
+	executor.name = 'AnonymousExecutor'
+	add_child(executor)
+	executor.compile(code)
+	executor.execute()
+	anonymous_schedule[-1]['vars']['args'] = args.duplicate(true)
+	run_immediate(anonymous_schedule[-1], true)
+	return executor
+
+
+func get_schedule_table(object, start_pc: int, delay: int) -> Dictionary:
 	var table = schedule_c.duplicate(true)
 	if delay > 0:
 		table['restart_tick'] = delay + GameData._tick_
@@ -33,12 +64,15 @@ func get_schedule_table(object: Item, start_pc: int, delay: int) -> Dictionary:
 const schedule_c: Dictionary[String, Variant] = {
 	'restart_tick': -1,
 	'condition': null,
+	'time_slice_max': 5000,
+	'start_time_slice': 0,
 	'object': null,
 	'pc': 0,
 	'code': null,
 	'vars': {},
 	'next_call': null,
-	'ret_stack': []
+	'ret_stack': [],
+	'on_exit': null
 }
 
 var tobe_del_schedule: Array[int] = []
@@ -49,6 +83,33 @@ var on_unpack_item_list: Array[Item] = []
 var on_pack_item_list: Array[Item] = []
 var on_fusion_item_list: Array[Item] = []
 
+## 钩子事件注册表（编译期登记，触发端遍历；_exit_tree 会摘掉自己）。
+## on_kill 不走注册表——它是「这个物件要死了」的单点回调，直接对目标物件执行
+var on_open_esc_item_list: Array[Item] = []
+var on_close_esc_item_list: Array[Item] = []
+var on_switch_lang_item_list: Array[Item] = []
+
+## 给所有声明了该事件的物件各排一帧，返回触发数量。
+## 沉思界面暂停期间排队的帧会在解除暂停后自然执行（这就是
+## 「在 esc 里切语言，直到关闭 esc 才执行」的来源）
+func dispatch_hook(event: String) -> int:
+	var src: Array
+	match event:
+		'on_open_esc':
+			src = on_open_esc_item_list
+		'on_close_esc':
+			src = on_close_esc_item_list
+		'on_switch_lang':
+			src = on_switch_lang_item_list
+		_:
+			return 0
+	var count := 0
+	for it in src:
+		if is_instance_valid(it) and int(it.commands_data.get(event + '_pos', -1)) >= 0:
+			it.execute(event)
+			count += 1
+	return count
+
 func _ready() -> void:
 	GameData.tick_event.connect(_tick)
 
@@ -56,22 +117,52 @@ var time_slice: float = INF
 
 var The_last_executor_object: Object = null
 
-## 每tick检查时刻表
+func _refresh_time_slice(frame: Dictionary) -> void:
+	var start := int(frame.get('start_time_slice', 0))
+	if start <= 0:
+		start = Time.get_ticks_usec()
+		frame['start_time_slice'] = start
+	var budget := int(frame.get('time_slice_max', 5000))
+	if _init_mode:
+		budget = maxi(budget, 1000000)
+	time_slice = start + budget
+
+
+func _free_anonymous_host(frame: Dictionary) -> void:
+	var object = frame.get('object')
+	if object is AnonymousExecutor and is_instance_valid(object):
+		object.queue_free()
+
+
+## 每 tick 先推进普通物件，再推进匿名回调；普通物件的 on_tick 注册保持原顺序。
 func _tick(tick_count: int) -> void:
 	if GameData.base_map.wait or GameData.stop:
 		return
-	# int_debug 模式下仍然让 _tick 跑：tick 递增、打字机/补间的闸门清除回调
-	# 都依赖 tick_event 驱动。只是 schedule 帧的 running 交给调试器的 debug_step
-	# 按 Next 逐帧触发，_tick 不再自动推进。
+	if _tick_schedule(schedule, tick_count):
+		return
+	if not GameData.stop:
+		_tick_schedule(anonymous_schedule, tick_count, true)
+
+
+## 返回 true 表示进程数超上限并已清空当前队列。
+func _tick_schedule(queue: Array[Dictionary], tick_count: int, anonymous: bool = false) -> bool:
 	index = 0
 	time_slice = INF
 
-	if schedule.size() > 2000:
-		schedule.clear()
+	if queue.size() > 2000:
+		# 被整体清掉的帧也要收尾：on_exit 回调（on_kill 的延迟删除）不能漏，
+		# 否则物件会永远停在「doomed 但没删」的状态
+		var dropped := queue.duplicate()
+		queue.clear()
+		for frame in dropped:
+			var cb = frame.get('on_exit')
+			if cb is Callable and (cb as Callable).is_valid():
+				(cb as Callable).call()
+			_free_anonymous_host(frame)
 		printerr("[warning] 任务进程数超过上线，解释器已重置")
-		return
+		return true
 
-	for N:Dictionary in schedule:
+	for N:Dictionary in queue:
 		# 指令执行中途把世界停下（调试器 command_int3 开面板 / Esc 沉思）：
 		# 本 tick 剩余的 schedule 帧不再推进，别让面板开着的同一拍
 		# 还有别的物件跑指令产生副作用；已积累的 tobe_del 照常清理
@@ -122,7 +213,8 @@ func _tick(tick_count: int) -> void:
 					# 等调试器 Next 触发 debug_step 单步执行
 					index += 1
 					continue
-				time_slice = Time.get_ticks_usec() + 5000.0
+				N['start_time_slice'] = Time.get_ticks_usec()
+				_refresh_time_slice(N)
 				if The_last_executor_object != Na['object']:
 					print('[INTERPRETER] << 从这开始执行者物件是: &{0} >>'.format([Na['object'].name]))
 				var data = running(Na)
@@ -165,22 +257,30 @@ func _tick(tick_count: int) -> void:
 		index += 1
 
 
-	for j in range(schedule.size() - 1, -1, -1):
+	for j in range(queue.size() - 1, -1, -1):
 		if j in tobe_del_schedule:
-			if schedule[j]['next_call'] != null:
+			if queue[j]['next_call'] != null:
 				# 子帧单独 exit（非 call_item 递归返回）：根帧 next_call 还指着子帧。
 				# 先把子帧 retval 搬回 + 摘链，然后根帧也一起删掉（tobe_del_schedule 里的 index
 				# 就是根帧的，running(子帧) exit 时整链作废）
-				var parent: Dictionary = schedule[j]
+				var parent: Dictionary = queue[j]
 				var top: Dictionary = parent['next_call']
 				while top['next_call'] != null:
 					parent = top
 					top = top['next_call']
 				if top.has('retval'):
-					schedule[j]['vars']['retval'] = top['retval']
-				schedule[j]['next_call'] = null
-			schedule.pop_at(j)
+					queue[j]['vars']['retval'] = top['retval']
+				queue[j]['next_call'] = null
+			var frame := queue[j]
+			var exit_cb = frame.get('on_exit')
+			queue.pop_at(j)
+			# 帧结束回调（on_kill 延迟删除等）；物件已被释放时 Callable 自动失效
+			if exit_cb is Callable and (exit_cb as Callable).is_valid():
+				(exit_cb as Callable).call()
+			_free_anonymous_host(frame)
 	tobe_del_schedule.clear()
+	if anonymous:
+		return false
 	
 	var i = on_tick_item_list.size() - 1
 	while i >= 0:
@@ -191,6 +291,7 @@ func _tick(tick_count: int) -> void:
 		elif not _is_object_running(node):
 			node.execute("on_tick")
 		i -= 1
+	return false
 
 var index: int = 0
 
@@ -328,6 +429,59 @@ func running(N:Dictionary, single_step:bool=false):
 		pc += 1
 	return [state.exit]
 
+
+## 立即推进一个已加入调度队列的根帧，并按 _tick 的规则完成 PC 与生命周期处理。
+## 可从其他指令中嵌套调用；返回前恢复调用者的执行现场和剩余时间片。
+func run_immediate(root: Dictionary, anonymous: bool = false) -> void:
+	if GameData.stop:
+		return
+	var caller_pc := pc
+	var caller_process := process
+	var caller_time_slice := time_slice
+	root['start_time_slice'] = Time.get_ticks_usec()
+	_refresh_time_slice(root)
+	var data = running(root)
+	var top := _top_of(root)
+	var discard := false
+	match data[0]:
+		state.normal:
+			top['pc'] = pc
+			if data.size() > 1:
+				print(data[1])
+		state.timed_out:
+			top['pc'] = pc
+			if data.size() > 1:
+				push_warning(data[1])
+		state.exit:
+			if data.size() > 1:
+				print(data[1])
+			if top != root:
+				var parent := root
+				while parent.get('next_call') != top and parent.get('next_call') != null:
+					parent = parent['next_call']
+				if top.has('retval'):
+					parent['vars']['retval'] = top['retval']
+				parent['next_call'] = null
+			else:
+				discard = true
+		state.error:
+			discard = true
+			if data.size() > 1:
+				printerr(data[1])
+	if discard:
+		var queue := anonymous_schedule if anonymous else schedule
+		var schedule_index := queue.find(root)
+		if schedule_index >= 0:
+			var exit_cb = root.get('on_exit')
+			queue.remove_at(schedule_index)
+			if exit_cb is Callable and (exit_cb as Callable).is_valid():
+				(exit_cb as Callable).call()
+			_free_anonymous_host(root)
+	pc = caller_pc
+	process = caller_process
+	time_slice = caller_time_slice
+
+
 var process: Dictionary = {}
 
 ## 沿着 next_call 链找到栈顶帧
@@ -341,7 +495,7 @@ func _top_of(frame: Dictionary) -> Dictionary:
 func _root_of(frame: Dictionary):
 	if frame == null:
 		return null
-	for s in schedule:
+	for s in schedule + anonymous_schedule:
 		if s == frame:
 			return frame
 		var cur = s
@@ -419,7 +573,7 @@ func debug_step(root_frame: Dictionary, goal: Item = null) -> Dictionary:
 				var frame = top_after
 				var _tick = GameData._tick_
 				var is_blocked = (
-					frame.get('condition', '') != '' or
+					is_instance_valid(frame.get('condition')) or
 					frame.get('restart_tick', -1) > _tick or
 					frame.get('type_busy', false) or
 					frame.get('tween_busy', false) or
@@ -464,8 +618,9 @@ func debug_step(root_frame: Dictionary, goal: Item = null) -> Dictionary:
 			else:
 				# 根帧自己 exit！从 schedule 里删掉，不然下次 Next 还能跑到这
 				# （正常 tick 的 tobe_del_schedule 流程在 int_debug 下不走）
-				for j in range(schedule.size() - 1, -1, -1):
-					if schedule[j] == root_frame:
+				var queue := anonymous_schedule if anonymous_schedule.has(root_frame) else schedule
+				for j in range(queue.size() - 1, -1, -1):
+					if queue[j] == root_frame:
 						if root_frame.get('next_call') != null:
 							var parent: Dictionary = root_frame
 							var top: Dictionary = parent['next_call']
@@ -476,7 +631,11 @@ func debug_step(root_frame: Dictionary, goal: Item = null) -> Dictionary:
 								parent['vars']['retval'] = top['retval']
 							parent['next_call'] = null
 						else:
-							schedule.pop_at(j)
+							var exit_cb = root_frame.get('on_exit')
+							queue.pop_at(j)
+							if exit_cb is Callable and (exit_cb as Callable).is_valid():
+								(exit_cb as Callable).call()
+							_free_anonymous_host(root_frame)
 						break
 				if data.size() > 1 and data[1] != '':
 					result['message'] = data[1]
@@ -537,11 +696,13 @@ const command_args_num: Dictionary = {
 	'command_var': 2,
 	'command_gvar': 2,
 	'command_tp': 2,
+	'command_tp_anchor': 2,
 	'command_type': 1,
 	'command_clear_type': [0, 1],
 	'command_print': 1,
 	'command_return': [0, 1],
 	'command_call': [1, 2],
+	'command_lambda_call': 2,
 	'command_call_jmp': 2,
 	'command_ret': [0, 1],
 	'command_if_wait': 1,
@@ -631,11 +792,18 @@ const command_args_num: Dictionary = {
 	'command_switch_map': [1, 3],
 	'command_camera_move': [1, 2],
 	'command_camera_zoom': [1, 2],
-	'command_camera_follow': 1,
+	'command_camera_follow': 2,
 	'command_save': 0,
 	'command_load': 0,
 	'command_has_save': 1,
 	'command_clear_save': [0, 1],
+	'command_set_setting': 2,
+	'command_get_setting': 2,
+	'command_get_setting_index': 2,
+	'command_get_setting_list': 1,
+	'command_open_esc': 0,
+	'command_close_esc': 0,
+	'command_close_game': 0,
 	'command_fade_in_bgm': [1, 2],
 	'command_fade_out_bgm': 1,
 	'command_stop_bgm': 0,
@@ -657,6 +825,11 @@ const command_args_num: Dictionary = {
 	'command_instance_valid': 2,
 	'command_mask': 2,
 	'command_iteration_list': 2,
+	'command_set_shader': 2,
+	'command_get_shader': 2,
+	'command_set_shader_par': 3,
+	'command_get_shader_par': 3,
+	'command_add_shader_texture': [3, 4],
 }
 
 ## 中文指令对照表：中文名 -> 英文指令名（不带 command_ 前缀）。
@@ -714,6 +887,7 @@ const command_name_cn: Dictionary = {
 	'跳到': 'jump_to',
 	'随机跳跃': 'jump_random',
 	'传送器': 'tp',
+	'锚点传送': 'tp_anchor',
 	'拉拽': 'pull',
 	'解除拉拽': 'unpull',
 	'移动到': 'goto',
@@ -804,6 +978,13 @@ const command_name_cn: Dictionary = {
 	'读档': 'load',
 	'检查存档': 'has_save',
 	'清除存档': 'clear_save',
+	'设置状态': 'set_setting',
+	'读取状态': 'get_setting',
+	'获取状态索引': 'get_setting_index',
+	'获取状态列表': 'get_setting_list',
+	'打开沉思': 'open_esc',
+	'关闭沉思': 'close_esc',
+	'关闭游戏': 'close_game',
 	'切换地图': 'switch_map',
 	'设置关卡id': 'set_level_id',
 	'移动摄像机': 'camera_move',
@@ -822,6 +1003,11 @@ const command_name_cn: Dictionary = {
 	'停止单进程': 'stop_single_process',
 	'检查对象': 'instance_valid',
 	'遮罩': 'mask',
+	'设置着色器': 'set_shader',
+	'获取着色器': 'get_shader',
+	'设置着色器参数': 'set_shader_par',
+	'获取着色器参数': 'get_shader_par',
+	'添加着色器贴图': 'add_shader_texture',
 }
 
 ## 外置用户动画载体脚本（play_user_animation 动态创建 Sprite2D 用）
@@ -1026,6 +1212,18 @@ func command_wait(tick):
 
 
 
+func command_request_time_slice(ms):
+	var o1 = get_args(ms)
+	if not o1 is int:
+		return [state.error, '[申请时间片:request_time_slice] 毫秒数必须是整数']
+	var applied_ms := clampi(o1, 0, 100)
+	var frame = _root_of(process)
+	frame['time_slice_max'] = applied_ms * 1000
+	_refresh_time_slice(frame)
+	print("[申请时间片:request_time_slice] 请求 {0}ms，实际 {1}ms".format([o1, applied_ms]))
+
+
+
 func command_wait_player(tick):
 	var o1 = get_args(tick)
 	if not o1 is int:
@@ -1069,6 +1267,49 @@ func command_tp(item, pos):
 		return [state.error, '[传送器:tp] 传送位置需要 [x, y] 整数数组']
 	print("[传送器:tp] {0}, {1}".format([item, pos]))
 	o1.pos = target_pos
+
+
+## 锚点传送：tp_anchor 物件数组, 目标坐标
+## 把一组物件整体传送到目标坐标，保持它们彼此的相对位置（像编辑器 ctrl+V）。
+## 锚点 = 数组里最左上角物件（y 最小、平手取 x 最小），它的 pos 落到目标坐标，
+## 其余物件按「原 pos - 锚点原 pos」的偏移量一起搬。
+## 典型用途：把地图外排好的场景整体搬进地图；第一参数走数组变量（如 all_item 的产物）
+func command_tp_anchor(items, pos):
+	var o1 = get_args(items)
+	if not o1 is Array:
+		return [state.error, '[锚点传送:tp_anchor] 第一参数应为物件数组（用 all_item 等取）']
+	var o2 = get_args(pos)
+	var target_pos := Vector2i.ZERO
+	if o2 is Vector2i:
+		target_pos = o2
+	elif o2 is Array and o2.size() >= 2 \
+			and (o2[0] is int or o2[0] is float) and (o2[1] is int or o2[1] is float):
+		target_pos = Vector2i(int(o2[0]), int(o2[1]))
+	else:
+		return [state.error, '[锚点传送:tp_anchor] 目标坐标需要 [x, y] 整数数组']
+
+	# 过滤有效物件，并顺带找锚点（先上后左）
+	var valid: Array[Item] = []
+	for cand in o1:
+		if cand is Item and is_instance_valid(cand):
+			valid.append(cand)
+	if valid.is_empty():
+		return [state.error, '[锚点传送:tp_anchor] 数组里没有有效物件']
+	var anchor: Item = valid[0]
+	for cand in valid:
+		if cand.pos.y < anchor.pos.y \
+				or (cand.pos.y == anchor.pos.y and cand.pos.x < anchor.pos.x):
+			anchor = cand
+
+	# 先算好偏移量再统一改——避免边改边读相互影响
+	var anchor_pos: Vector2i = anchor.pos
+	var deltas: Dictionary = {}
+	for cand in valid:
+		deltas[cand.get_instance_id()] = cand.pos - anchor_pos
+	for cand in valid:
+		cand.pos = target_pos + deltas[cand.get_instance_id()]
+	print('[锚点传送:tp_anchor] {0}, {1}（锚点 {2}）'.format(
+			[items, pos, anchor.name]))
 
 
 func command_type(text):
@@ -1190,11 +1431,13 @@ func command_arrange_animation(text, pos, down, level):
 
 func command_call(target, args=null):
 	var o1 = get_args(target)
-	if not o1 is Item:
-		return [state.error, '[调用:call] 调用对象必须是物件']
-	var call_pos = o1.commands_data['on_call_pos']
-	if call_pos < 0:
-		return [state.error, '[调用:call] 调用对象没有预定义的on_call事件段']
+	if not (o1 is Item or o1 is AnonymousExecutor):
+		return [state.error, '[调用:call] 调用对象必须是物件或匿名执行器']
+	var call_pos := 0
+	if o1 is Item:
+		call_pos = o1.commands_data['on_call_pos']
+		if call_pos < 0:
+			return [state.error, '[调用:call] 调用对象没有预定义的on_call事件段']
 	# 每 tick 只执行栈顶帧，所以 process 的 next_call 必为空，直接挂在它后面
 	var pro = get_schedule_table(o1, call_pos, 0)
 	pro['object'] = process['object']
@@ -1206,6 +1449,18 @@ func command_call(target, args=null):
 	# 返回地址指向 call 的下一条；让出本 tick，之后先执行子程序
 	pc += 1
 	return [state.call_item]
+
+
+func command_lambda_call(code, args):
+	var source = get_args(code)
+	if not source is String:
+		return [state.error, '[匿名调用:lambda_call] 第一参数必须是代码字符串']
+	var values = get_args(args)
+	if not values is Array:
+		return [state.error, '[匿名调用:lambda_call] 第二参数必须是参数列表']
+	anonymous_executor(source, values)
+	print('[匿名调用:lambda_call] 已排入 anonymous_schedule，参数数量：{0}'.format([values.size()]))
+
 
 
 func command_call_jmp(path, params):
@@ -1565,13 +1820,13 @@ func command_squeeze(target, direction):
 	var o1 = get_args(target)
 	var o2 = _direction_of(direction, get_args(direction))
 	if not o1 is Item:
-		return [state.error, '[挤压:squeeze] 目标必须是物件']
+		return [state.error, '[挤压器:squeeze] 目标必须是物件']
 	if o2 == null:
-		return [state.error, "[挤压:squeeze] 方向必须是字符串 'up', 'down', 'left', 'right'"]
+		return [state.error, "[挤压器:squeeze] 方向必须是字符串 'up', 'down', 'left', 'right'"]
 	var d: GameData.direction = direction_dice[o2]
 	if not o1.squeeze_shift(d):
-		return [state.error, '[挤压:squeeze] 被挡住，整条链无法移位']
-	print('[挤压:squeeze] ', o1.name, ' -> ', o2)
+		return [state.error, '[挤压器:squeeze] 被挡住，整条链无法移位']
+	print('[挤压器:squeeze] ', o1.name, ' -> ', o2)
 
 
 
@@ -1919,7 +2174,7 @@ func command_is_map(vars_name, val):
 
 ## 遍历调度池与调用链，看物件还有没有未跑完的帧
 func _is_object_running(o) -> bool:
-	for N in schedule:
+	for N in schedule + anonymous_schedule:
 		var Na: Variant = N
 		while Na != null:
 			if Na.get('object') == o:
@@ -2237,14 +2492,14 @@ func command_copy_item(target, data, fade_in=false, tick=20, vars=null):
 
 
 var tween_queue_c = {
-	'type': "property|callback|interval",
+	'type': "property|callback|interval|shader",
 	'ease': "in_out|in|out|out_in",
 	'mode': "linear|sine|quint|quart|quad|expo|elastic|cubic|circ|bounce|back|spring",
 	'delay': 0.0,
 	'parallel': false,
 	'par': '...',
 	'val': '...',
-	'tick': 0,
+	'time': 0.0,
 	'target': '...',
 	'method': '...',
 	'args': []
@@ -2364,43 +2619,36 @@ func command_tween(tween_queue, wait=false, tween_object_vars=null):
 				if typeof(val) != typeof(cur):
 					_tween.kill()
 					return [state.error, '[补间:tween] 补间目标值和当前值不是同一类型']
-				var tick = t.get('tick')
-				if tick == null:
+				var time = t.get('time')
+				if time == null:
 					_tween.kill()
-					return [state.error, '[补间:tween] 队列内缺少足够参数，property需要tick键']
-				if not tick is int:
+					return [state.error, '[补间:tween] 队列内缺少足够参数，property需要time键（秒）']
+				if not (time is int or time is float):
 					_tween.kill()
-					return [state.error, '[补间:tween] tick只能为整数']
+					return [state.error, '[补间:tween] time只能为数字（秒）']
 				if delay == null:
 					if parallel:
-						_tween.parallel().tween_property(target, par, val, 0.05*tick) \
+						_tween.parallel().tween_property(target, par, val, time) \
 							.set_ease(tween_ease[ease]).set_trans(tween_trans[mode])
 					else:
-						_tween.tween_property(target, par, val, 0.05*tick) \
+						_tween.tween_property(target, par, val, time) \
 							.set_ease(tween_ease[ease]).set_trans(tween_trans[mode])
 				else:
 					if parallel:
-						_tween.parallel().tween_property(target, par, val, 0.05*tick) \
+						_tween.parallel().tween_property(target, par, val, time) \
 							.set_ease(tween_ease[ease]).set_trans(tween_trans[mode]).set_delay(delay)
 					else:
-						_tween.tween_property(target, par, val, 0.05*tick) \
+						_tween.tween_property(target, par, val, time) \
 							.set_ease(tween_ease[ease]).set_trans(tween_trans[mode]).set_delay(delay)
 
 			'callback':
-				var target = t.get('target')
-				if target == null:
+				var source = t.get('code')
+				if source == null:
 					_tween.kill()
-					return [state.error, '[补间:tween] 队列内缺少足够参数，callback需要target键']
-				if not target is Object:
+					return [state.error, '[补间:tween] 队列内缺少足够参数，callback需要code键']
+				if not source is String:
 					_tween.kill()
-					return [state.error, '[补间:tween] 队列内参数类型错误，target应为Object']
-				var method = t.get('method')
-				if method == null:
-					_tween.kill()
-					return [state.error, '[补间:tween] 队列内缺少足够参数，callback需要method键']
-				if not method is String:
-					_tween.kill()
-					return [state.error, '[补间:tween] 队列内参数类型错误，method应为字符串']
+					return [state.error, '[补间:tween] 队列内参数类型错误，code应为代码字符串']
 				var args = t.get('args')
 				if args == null:
 					_tween.kill()
@@ -2412,34 +2660,129 @@ func command_tween(tween_queue, wait=false, tween_object_vars=null):
 					if parallel:
 						_tween.parallel().tween_callback(
 							func ():
-								target.callv(method, args)
+								anonymous_executor(source, args)
 						)
 					else:
 						_tween.tween_callback(
 							func ():
-								target.callv(method, args)
+								anonymous_executor(source, args)
 						)
 				else:
 					if parallel:
 						_tween.parallel().tween_callback(
 							func ():
-								target.callv(method, args)
+								anonymous_executor(source, args)
 						).set_delay(delay)
 					else:
 						_tween.tween_callback(
 							func ():
-								target.callv(method, args)
+								anonymous_executor(source, args)
 						).set_delay(delay)
 
 			'interval':
-				var tick = t.get('tick')
-				if tick == null:
+				var time = t.get('time')
+				if time == null:
 					_tween.kill()
-					return [state.error, '[补间:tween] 队列内缺少足够参数，interval需要tick键']
-				if not tick is int:
+					return [state.error, '[补间:tween] 队列内缺少足够参数，interval需要time键（秒）']
+				if not (time is int or time is float):
 					_tween.kill()
-					return [state.error, '[补间:tween] tick只能为整数']
-				_tween.tween_interval(0.05*tick)
+					return [state.error, '[补间:tween] time只能为数字（秒）']
+				_tween.tween_interval(time)
+
+			'shader':
+				var target = t.get('target')
+				if target == null:
+					_tween.kill()
+					return [state.error, '[补间:tween] 队列内缺少足够参数，shader需要target键']
+				# 取 ShaderMaterial：Item 用 effect_layer 当前材质，
+				# 用户与官方效果共用这一材质槽；其他 CanvasItem 用自身 material
+				var mat: ShaderMaterial = null
+				if target is Item:
+					if target.effect != null:
+						mat = target.effect.material as ShaderMaterial
+				elif target is CanvasItem:
+					mat = target.material as ShaderMaterial
+				if mat == null:
+					_tween.kill()
+					return [state.error, '[补间:tween] shader类型的target没有ShaderMaterial']
+				var par = t.get('par')
+				if par == null:
+					_tween.kill()
+					return [state.error, '[补间:tween] 队列内缺少足够参数，shader需要par键']
+				if not par is String:
+					_tween.kill()
+					return [state.error, '[补间:tween] 队列内参数类型错误，par应为字符串']
+				var val = t.get('val')
+				if val == null:
+					_tween.kill()
+					return [state.error, '[补间:tween] 队列内缺少足够参数，shader需要val键']
+				var time = t.get('time')
+				if time == null:
+					_tween.kill()
+					return [state.error, '[补间:tween] 队列内缺少足够参数，shader需要time键（秒）']
+				if not (time is int or time is float):
+					_tween.kill()
+					return [state.error, '[补间:tween] time只能为数字（秒）']
+				# from：缺省读当前 uniform 值；未赋值过时 get_shader_parameter 返回 null
+				# （Godot API 读不到 shader 里的默认值），按声明类型取零值起点
+				var from = t.get('from', null)
+				if from == null:
+					from = mat.get_shader_parameter(par)
+				if from == null:
+					var info := _shader_uniform_info(mat.shader, par)
+					if info.is_empty():
+						_tween.kill()
+						return [state.error, '[补间:tween] uniform "%s" 未在着色器里声明' % par]
+					from = _zero_shader_parameter(int(info.get('type', 0)))
+					if from == null:
+						_tween.kill()
+						return [state.error, '[补间:tween] uniform "%s" 的类型不支持补间' % par]
+				# 类型统一：标量 / Vector2 / Vector3 / Vector4 / Color
+				if from is float or from is int:
+					if not (val is float or val is int):
+						_tween.kill()
+						return [state.error, '[补间:tween] uniform "%s" 是标量，val需数字' % par]
+					from = float(from)
+					val = float(val)
+				elif from is Vector2:
+					if not (val is Array and (val as Array).size() >= 2):
+						_tween.kill()
+						return [state.error, '[补间:tween] uniform "%s" 是Vector2，val需长度≥2数组' % par]
+					val = Vector2(float(val[0]), float(val[1]))
+				elif from is Vector3:
+					if not (val is Array and (val as Array).size() >= 3):
+						_tween.kill()
+						return [state.error, '[补间:tween] uniform "%s" 是Vector3，val需长度≥3数组' % par]
+					val = Vector3(float(val[0]), float(val[1]), float(val[2]))
+				elif from is Vector4:
+					if not (val is Array and (val as Array).size() >= 4):
+						_tween.kill()
+						return [state.error, '[补间:tween] uniform "%s" 是Vector4，val需长度≥4数组' % par]
+					val = Vector4(float(val[0]), float(val[1]), float(val[2]), float(val[3]))
+				elif from is Color:
+					if not (val is Array and (val as Array).size() >= 4):
+						_tween.kill()
+						return [state.error, '[补间:tween] uniform "%s" 是Color，val需长度≥4数组' % par]
+					val = Color(float(val[0]), float(val[1]), float(val[2]), float(val[3]))
+				elif typeof(val) != typeof(from):
+					_tween.kill()
+					return [state.error, '[补间:tween] uniform "%s" 补间值与当前值类型不符' % par]
+				var setter := func(v): mat.set_shader_parameter(par, v)
+				if delay == null:
+					if parallel:
+						_tween.parallel().tween_method(setter, from, val, time) \
+							.set_ease(tween_ease[ease]).set_trans(tween_trans[mode])
+					else:
+						_tween.tween_method(setter, from, val, time) \
+							.set_ease(tween_ease[ease]).set_trans(tween_trans[mode])
+				else:
+					if parallel:
+						_tween.parallel().tween_method(setter, from, val, time) \
+							.set_ease(tween_ease[ease]).set_trans(tween_trans[mode]).set_delay(delay)
+					else:
+						_tween.tween_method(setter, from, val, time) \
+							.set_ease(tween_ease[ease]).set_trans(tween_trans[mode]).set_delay(delay)
+
 			_:
 				_tween.kill()
 				return [state.error, '[补间:tween] 未知的操作类型: {0}'.format([type])]
@@ -2472,8 +2815,8 @@ func command_stop_tween(tween_object):
 		return [state.error, '[停止补间:stop_tween] 参数不是有效的tween对象']
 	if _tween.is_valid():
 		_tween.kill()
-	# 扫调度池与调用链，放行阻塞在这个 tween 上的帧
-	for N in schedule:
+	# 扫两种调度池与调用链，放行阻塞在这个 tween 上的帧
+	for N in schedule + anonymous_schedule:
 		var Na: Variant = N
 		while Na != null:
 			if Na.get('tween_busy', false) and Na.get('tween_obj') == _tween:
@@ -2750,20 +3093,15 @@ func _resolve_external_path(path: String) -> String:
 ## 把路径归一成启动时登记的资源 id（相对 外置资源/sounds/se|bgm，去扩展名）。
 ## 供 play_user_* 直接命中 Sound.se_list / Music.external_bgm 的预载表，避免每次播放回硬盘读。
 func _external_resource_id(path: String, kind: String) -> String:
-	var p := path.strip_edges().replace('\\', '/')
-	for scheme: String in ['外置资源://', '外置资源:/', '外置资源/']:
-		if p.begins_with(scheme):
-			p = p.trim_prefix(scheme)
-			break
-	p = p.trim_prefix('sounds/se/' if kind == 'se' else 'sounds/bgm/')
-	return p.get_basename()
+	return MapLoader.external_resource_id(path, kind)
 
-## 在「外置资源」下按 根 → sounds/se → sounds/bgm → animations 顺序找相对路径
+## 在「外置资源」下按 根 → sounds/se → sounds/bgm → animations → textures
+## 顺序找相对路径（textures 给 add_shader_texture 用，其它指令命中图片会自行失败）
 func _find_external(relative: String) -> String:
 	if MapLoader.pack_root == '' or relative.is_empty():
 		return ''
 	var root: String = MapLoader.pack_root.path_join('外置资源')
-	for sub: String in ['', 'sounds/se/', 'sounds/bgm/', 'animations/']:
+	for sub: String in ['', 'sounds/se/', 'sounds/bgm/', 'animations/', 'textures/']:
 		var candidate: String = root.path_join(sub + relative)
 		if FileAccess.file_exists(candidate) or DirAccess.dir_exists_absolute(candidate):
 			return candidate
@@ -3068,8 +3406,9 @@ func command_camera_move(pos, time=20):
 		return [state.error, '[摄像机移动:camera_move] 地图实例不存在']
 	var bm: BaseMap = GameData.base_map
 	var target := Vector2(float(po[0]), float(po[1])) * bm.block_w + Vector2(30, 30)
-	if bm.camera_follow_player:
-		target = bm._clamp_camera_to_map(target)
+	if bm.camera_follow_player_x or bm.camera_follow_player_y:
+		target = bm._clamp_camera_to_map(
+			target, bm.camera_follow_player_x, bm.camera_follow_player_y)
 	bm.camera_move_to(target, 0.05*t)
 	print('[摄像机移动:camera_move] {0}, {1}'.format([pos, time]))
 
@@ -3088,18 +3427,18 @@ func command_camera_zoom(z, time=20):
 	print('[摄像机缩放:camera_zoom] {0}, {1}'.format([z, time]))
 
 
-## 摄像机跟随开关：camera_follow on_off
-## 运行时切换 BaseMap.camera_follow_player（地图数据里的初始开关在
-## camera_follow_player 字段）。开启后每帧吸到玩家并被 clamp 在图内，
-## camera_move 的自由摆放失效；关闭则交还控制权
-func command_camera_follow(on_off):
-	var v = get_args(on_off)
-	if not (v is bool or v is int or v is float):
-		return [state.error, '[摄像机跟随:camera_follow] 参数需要布尔/数字']
+## 摄像机分轴跟随：camera_follow x轴开关, y轴开关。
+## 跟随轴每帧吸到玩家并受图内约束；关闭轴保留当前位置并可自由移出地图。
+func command_camera_follow(x_on, y_on):
+	var vx = get_args(x_on)
+	var vy = get_args(y_on)
+	if not (vx is bool or vx is int or vx is float) or not (vy is bool or vy is int or vy is float):
+		return [state.error, '[摄像机跟随:camera_follow] 两个参数都需要布尔/数字']
 	if GameData.base_map == null or not is_instance_valid(GameData.base_map):
 		return [state.error, '[摄像机跟随:camera_follow] 当前没有地图']
-	GameData.base_map.camera_follow_player = _to_bool(v)
-	print('[摄像机跟随:camera_follow] ', v)
+	GameData.base_map.camera_follow_player_x = _to_bool(vx)
+	GameData.base_map.camera_follow_player_y = _to_bool(vy)
+	print('[摄像机跟随:camera_follow] x={0}, y={1}'.format([vx, vy]))
 
 
 # 修改屏幕遮罩颜色
@@ -3177,6 +3516,96 @@ func command_clear_save(map_name=null):
 				[removed, GameData.level_id]))
 
 
+## —— 状态设置（与 Esc 菜单「想調整狀態」同一份数据）——
+
+## 设置状态：set_setting "状态名", 值
+## 状态名 = 官方四项（設定音效音量/設定音樂音量/設定畫面亮度/簡體輔助功能）
+## 或地图元数据 new_settings 声明的自定义状态。值可以是档位字符串（"中"）
+## 也可以是 0 基档位下标（3）。官方四项改完立即生效；自定义状态只记档位，
+## 由 get_setting 读回给脚本判断。改动即时持久化（官方→user://settings.json，
+## 自定义→地图包 save_data.json）
+func command_set_setting(setting_name, value):
+	var n = get_args(setting_name)
+	if not n is String:
+		return [state.error, '[设置状态:set_setting] 状态名需要字符串（带引号）']
+	var name: String = n
+	if not GameData.has_setting(name):
+		return [state.error, '[设置状态:set_setting] 未定义的状态 "%s"（官方四项或元数据 new_settings 里声明的才可用）' % name]
+	var v = get_args(value)
+	if not (v is int or v is float or v is String or v is bool):
+		return [state.error, '[设置状态:set_setting] 值需要档位字符串或索引']
+	if not GameData.set_setting(name, v):
+		return [state.error, '[设置状态:set_setting] 值 "%s" 不在「%s」的档位里' % [str(v), name]]
+	print('[设置状态:set_setting] %s = %s' % [name, GameData.get_setting(name)])
+
+
+## 读取状态：get_setting 变量名, "状态名"
+## 把当前档位字符串（不是下标）写进变量，比如官方亮度读出 "中"、
+## 自定义「难度」读出 "低"
+func command_get_setting(vars_name, setting_name):
+	var n = get_args(setting_name)
+	if not n is String:
+		return [state.error, '[读取状态:get_setting] 状态名需要字符串（带引号）']
+	var name: String = n
+	if not GameData.has_setting(name):
+		return [state.error, '[读取状态:get_setting] 未定义的状态 "%s"' % name]
+	process['vars'][_src(vars_name)] = GameData.get_setting(name)
+	print('[读取状态:get_setting] {0} = {1}'.format(
+			[vars_name, process['vars'][_src(vars_name)]]))
+
+
+## 获取状态索引：get_setting_index 变量名, 状态名或状态序号
+## 把当前档位下标（0 基，和 set_setting 的数字参数同一口径）写进变量。
+## 第二参数接受状态名字符串，也接受 0 基的「第几个状态」
+## （官方四项在前、自定义按元数据声明顺序在后，可用 get_setting_list 查全部）
+func command_get_setting_index(vars_name, setting_name):
+	var n = get_args(setting_name)
+	var name := ''
+	if n is String:
+		name = n
+	elif n is int or n is float:
+		var names := GameData.setting_names()
+		var i := int(n)
+		if i < 0 or i >= names.size():
+			return [state.error, '[获取状态索引:get_setting_index] 状态序号 %d 越界（共 %d 个）' % [i, names.size()]]
+		name = str(names[i])
+	else:
+		return [state.error, '[获取状态索引:get_setting_index] 第二参数需要状态名或状态序号']
+	if not GameData.has_setting(name):
+		return [state.error, '[获取状态索引:get_setting_index] 未定义的状态 "%s"' % name]
+	process['vars'][_src(vars_name)] = GameData.setting_level(name)
+	print('[获取状态索引:get_setting_index] {0} = {1}'.format(
+			[vars_name, process['vars'][_src(vars_name)]]))
+
+
+## 获取状态列表：get_setting_list 变量名
+## 写入 {状态名: [档位...]} 的副本（官方四项 + 当前地图自定义）。
+## 顺序按字典插入序：官方在前、自定义按元数据声明顺序在后
+func command_get_setting_list(vars_name):
+	process['vars'][_src(vars_name)] = GameData.setting_list()
+	print('[获取状态列表:get_setting_list] {0} = {1}'.format(
+			[vars_name, process['vars'][_src(vars_name)]]))
+
+
+## 打开沉思界面：open_esc
+## 脚本主动打开（不经过 on_open_esc 拦截——拦截只发生在玩家按 Esc 时）
+func command_open_esc():
+	if not Ui.open_esc():
+		# 非致命：界面已开 / 玩家死亡时常见，别让脚本整帧中断
+		printerr('[打开沉思:open_esc] 当前无法打开（玩家死亡、界面已在或没有地图）')
+		return
+	print('[打开沉思:open_esc]')
+
+
+## 关闭沉思界面：close_esc
+## 已打开则播放淡出；没打开时什么都不做
+func command_close_esc():
+	if not Ui.close_esc():
+		print('[关闭沉思:close_esc] 当前没有打开沉思界面')
+		return
+	print('[关闭沉思:close_esc]')
+
+
 ## 暂停/恢复物件：pause
 ## 直接开关物件的 wait 属性（move() 的闸门）。脚本异步执行不等玩家，剧情
 ## 需要锁人时用它把玩家（或任意物件）定住。与既有阻塞机制天然不冲突：
@@ -3188,7 +3617,7 @@ func command_pause(item, onoff):
 	if not node is Item:
 		return [state.error, '[暂停:pause] 目标需要物件引用（&名字）']
 	node.wait = _to_bool(get_args(onoff))
-	print('[暂停:pause] {0} -> {1}'.format([node.name, node.wait]))
+	print('[暂停:pause] {0}, {1}'.format([item, onoff]))
 
 
 ## —— 提示叮：event_end_hint &item ——
@@ -3201,6 +3630,13 @@ func command_event_end_hint(item):
 	Sound.play('system/Bell中音')
 	node.jump(Vector2i.ZERO)
 	print('[提示叮:event_end_hint] {0}'.format([item]))
+
+
+## 关闭当前游戏进程；当前脚本帧同时结束，后续指令不再执行。
+func command_close_game():
+	print('[关闭游戏:close_game]')
+	get_tree().quit()
+	return [state.exit]
 
 
 ## 禁止玩家读档：off_load（只拦 Ctrl+Z 快捷键；脚本 load / death 继续 不受限）
@@ -3257,7 +3693,7 @@ func command_death(text, speed=null):
 		s = float(vs)
 	if GameData.base_map == null or not is_instance_valid(GameData.base_map):
 		return [state.error, '[死亡:death] 当前没有地图']
-	print('[死亡:death] ', t)
+	print('[死亡:death] {0}, {1}'.format([text, speed]))
 	GameData.base_map.player_death(t, s)
 	return [state.exit, '[死亡:death] 执行帧终止']
 
@@ -3294,3 +3730,272 @@ func command_single_process(target):
 func command_stop_single_process():
 	GameData.base_map.single_process_item = null
 	print('[停止单进程:stop_single_process]')
+
+
+## —— 挂着色器：set_shader &item, "路径" ——
+## 路径 = 外置资源/shaders/ 下的相对位置，带不带 .gdshader 后缀都行。
+## 空字符串 / 查不到 = void（基础着色）。物件的 shader_ref 由 Item.set_shader 记账
+func command_set_shader(target, shader_ref):
+	var item = get_args(target)
+	if not item is Item:
+		return [state.error, '[设置着色器:set_shader] 目标必须是物件']
+	var ref = get_args(shader_ref)
+	if not ref is String:
+		return [state.error, '[设置着色器:set_shader] shader 路径需要字符串']
+	item.set_shader(ref)
+	print('[设置着色器:set_shader] {0}, {1}'.format([target, shader_ref]))
+
+
+func command_get_shader(vars, target):
+	var item = get_args(target)
+	if not item is Item:
+		return [state.error, '[获取着色器:get_shader] 目标必须是物件']
+	process['vars'][_src(vars)] = item.shader_ref
+	print('[获取着色器:get_shader] {0}, {1}'.format([vars, target]))
+
+
+
+## —— 设置着色器参数：set_shader_par &item, "参数名", 值 ——
+## 参数名必须是 shader 里声明的 uniform。值类型按 uniform 走：
+## 标量直接数字；Vector2/3/4 / Color 用数组（与 set_data 同口径）
+func command_set_shader_par(target, par, val):
+	var item = get_args(target)
+	if not item is Item:
+		return [state.error, '[设置着色器参数:set_shader_par] 目标必须是物件']
+	var p = get_args(par)
+	if not p is String:
+		return [state.error, '[设置着色器参数:set_shader_par] 参数名需要字符串']
+	var v = get_args(val)
+	var mat: ShaderMaterial = null
+	mat = item.effect.material as ShaderMaterial
+	if mat == null or mat.shader == null:
+		return [state.error, '[设置着色器参数:set_shader_par] 物件尚未挂着色器（先用 set_shader）']
+	# 校验「声明」而不是「当前值」：Godot 的 get_shader_parameter 对尚未赋值过的
+	# uniform 一律返回 null（即使 shader 里写了默认值），拿它判断声明会把
+	# 所有带默认值的 uniform 误判成未声明，用户就没法像写 Godot 着色器那样用。
+	var info := _shader_uniform_info(mat.shader, p)
+	if info.is_empty():
+		return [state.error, '[设置着色器参数:set_shader_par] uniform "%s" 未在着色器里声明' % p]
+	var coerced := _coerce_shader_parameter(info, v)
+	if not bool(coerced[0]):
+		return [state.error, '[设置着色器参数:set_shader_par] uniform "%s" 的值类型不对（声明类型 %s）' % [p, type_string(int(info.get('type', 0)))]]
+	mat.set_shader_parameter(p, coerced[1])
+	print('[设置着色器参数:set_shader_par] {0}, {1}, {2}'.format([target, par, val]))
+
+
+## —— 获取着色器参数：get_shader_par 变量, &item, "参数名" ——
+## 返回值按"可写回"格式：Vector/Color 转数组（与 get_data 同口径），
+## 取出来可以直接塞进 set_shader_par 或参与运算
+func command_get_shader_par(vars, target, par):
+	var item = get_args(target)
+	if not item is Item:
+		return [state.error, '[获取着色器参数:get_shader_par] 目标必须是物件']
+	var p = get_args(par)
+	if not p is String:
+		return [state.error, '[获取着色器参数:get_shader_par] 参数名需要字符串']
+	var mat: ShaderMaterial = null
+	mat = item.effect.material as ShaderMaterial
+	if mat == null or mat.shader == null:
+		return [state.error, '[获取着色器参数:get_shader_par] 物件尚未挂着色器（先用 set_shader）']
+	if _shader_uniform_info(mat.shader, p).is_empty():
+		return [state.error, '[获取着色器参数:get_shader_par] uniform "%s" 未在着色器里声明' % p]
+	var dat = mat.get_shader_parameter(p)
+	if dat is Vector2:
+		dat = [dat.x, dat.y]
+	elif dat is Vector3:
+		dat = [dat.x, dat.y, dat.z]
+	elif dat is Vector4:
+		dat = [dat.x, dat.y, dat.z, dat.w]
+	elif dat is Color:
+		dat = [dat.r, dat.g, dat.b, dat.a]
+	process['vars'][_src(vars)] = dat
+	print('[获取着色器参数:get_shader_par] {0}, {1}, {2}'.format([vars, target, par]))
+
+
+## —— 添加着色器贴图：add_shader_texture &item, "uniform名", "图片/动画地址" [, fps] ——
+## 给 shader 的 sampler2D uniform 喂贴图（shader 里要做贴图动画就靠它）：
+##   地址指向单张图片 → Texture2D，shader 每次采样读这张图
+##   地址指向文件夹   → 序列帧按文件名排序组成 AnimatedTexture，按 fps 自动播，
+##                      shader 采样到的是当前帧（补零命名 001.png 002.png 保证顺序）
+## 地址解析：外置资源/textures 登记 id → 外置资源/animations 登记 id（可为文件夹）
+##          → 地图包根 / 外置资源 各子目录 / 绝对路径 / res:// 内置贴图
+## 第四参数 fps 只对序列帧生效（缺省 8）。
+func command_add_shader_texture(target, par, texture_ref, fps = 8.0):
+	var item = get_args(target)
+	if not item is Item:
+		return [state.error, '[添加着色器贴图:add_shader_texture] 目标必须是物件']
+	var p = get_args(par)
+	if not p is String or (p as String).strip_edges().is_empty():
+		return [state.error, '[添加着色器贴图:add_shader_texture] 参数名需要字符串']
+	var ref = get_args(texture_ref)
+	if not ref is String or (ref as String).strip_edges().is_empty():
+		return [state.error, '[添加着色器贴图:add_shader_texture] 图片/动画地址需要字符串']
+	var rate := 8.0
+	if fps != null:
+		var f = get_args(fps)
+		if not (f is int or f is float) or float(f) <= 0.0:
+			return [state.error, '[添加着色器贴图:add_shader_texture] fps 需要正数']
+		rate = float(f)
+	var mat: ShaderMaterial = null
+	mat = item.effect.material as ShaderMaterial
+	if mat == null or mat.shader == null:
+		return [state.error, '[添加着色器贴图:add_shader_texture] 物件尚未挂着色器（先用 set_shader）']
+	if not _shader_has_texture_uniform(mat.shader, p):
+		return [state.error, '[添加着色器贴图:add_shader_texture] uniform "%s" 未声明或不是 sampler2D' % p]
+	var path := _resolve_shader_texture_path(ref)
+	if path == '':
+		return [state.error, '[添加着色器贴图:add_shader_texture] 找不到图片/动画 %s' % ref]
+	var tex := _load_shader_texture(path, rate)
+	if tex == null:
+		return [state.error, '[添加着色器贴图:add_shader_texture] 贴图加载失败 %s' % ref]
+	mat.set_shader_parameter(p, tex)
+	print('[添加着色器贴图:add_shader_texture] {0}, {1}, {2}'.format([target, par, texture_ref]))
+
+
+## 在 shader 的 uniform 声明表里找参数；找不到返回空字典。
+## 注意不能用 get_shader_parameter 判存在：未赋值时它对任何 uniform 都返回 null
+func _shader_uniform_info(shader: Shader, uniform: String) -> Dictionary:
+	for u in shader.get_shader_uniform_list():
+		if str(u.get('name', '')) == uniform:
+			return u
+	return {}
+
+
+## 按 uniform 声明类型把值转成 Godot 需要的类型。返回 [成功, 值]
+func _coerce_shader_parameter(info: Dictionary, v) -> Array:
+	var t := int(info.get('type', 0))
+	match t:
+		TYPE_FLOAT:
+			if v is int or v is float:
+				return [true, float(v)]
+		TYPE_INT:
+			if v is bool:
+				return [true, 1 if v else 0]
+			if v is int or v is float:
+				return [true, int(v)]
+		TYPE_BOOL:
+			if v is bool:
+				return [true, v]
+			if v is int or v is float:
+				return [true, v != 0]
+		TYPE_VECTOR2:
+			if v is Array and (v as Array).size() >= 2:
+				return [true, Vector2(float(v[0]), float(v[1]))]
+		TYPE_VECTOR3:
+			if v is Array and (v as Array).size() >= 3:
+				return [true, Vector3(float(v[0]), float(v[1]), float(v[2]))]
+		TYPE_VECTOR4:
+			if v is Array and (v as Array).size() >= 4:
+				return [true, Vector4(float(v[0]), float(v[1]), float(v[2]), float(v[3]))]
+		TYPE_COLOR:
+			if v is Array and (v as Array).size() >= 3:
+				var a := 1.0 if (v as Array).size() < 4 else float(v[3])
+				return [true, Color(float(v[0]), float(v[1]), float(v[2]), a)]
+			if v is String and Color.html_is_valid(v):
+				return [true, Color(v)]
+		TYPE_OBJECT:
+			if v is Texture:
+				return [true, v]
+		_:
+			return [true, v]
+	return [false, null]
+
+
+## uniform 是否是 sampler2D/Texture2D（sampler2DArray 等不收）
+func _shader_has_texture_uniform(shader: Shader, uniform: String) -> bool:
+	var info := _shader_uniform_info(shader, uniform)
+	if info.is_empty():
+		return false
+	var hint := str(info.get('hint_string', ''))
+	return hint == 'Texture2D' or (int(info.get('type', 0)) == TYPE_OBJECT \
+			and hint.begins_with('Texture2D'))
+
+
+## uniform 未赋值时补间用的零值起点（Godot API 读不到 shader 里写的默认值）
+func _zero_shader_parameter(t: int) -> Variant:
+	match t:
+		TYPE_FLOAT:
+			return 0.0
+		TYPE_INT:
+			return 0
+		TYPE_BOOL:
+			return false
+		TYPE_VECTOR2:
+			return Vector2.ZERO
+		TYPE_VECTOR3:
+			return Vector3.ZERO
+		TYPE_VECTOR4:
+			return Vector4.ZERO
+		TYPE_COLOR:
+			return Color(0, 0, 0, 0)
+	return null
+
+
+## 贴图地址 → 实际磁盘路径（文件或序列帧文件夹）
+func _resolve_shader_texture_path(ref: String) -> String:
+	var raw := ref.strip_edges().replace('\\', '/')
+	if raw.is_empty():
+		return ''
+	# 登记 id 写法：剥前缀后按「去扩展名的相对 id」查 textures / animations 两张表
+	var id_key := raw
+	for scheme: String in ['外置资源://', '外置资源:/', '外置资源/']:
+		if id_key.begins_with(scheme):
+			id_key = id_key.trim_prefix(scheme)
+			break
+	id_key = id_key.trim_prefix('textures/').trim_prefix('animations/').get_basename()
+	if GameData.external_textures.has(id_key):
+		return str(GameData.external_textures[id_key])
+	if GameData.external_animations.has(id_key):
+		return str(GameData.external_animations[id_key])
+	return _resolve_external_path(raw)
+
+
+## 文件 = 单张贴图；文件夹 = 序列帧 AnimatedTexture（最多 256 帧）
+func _load_shader_texture(path: String, fps: float) -> Texture2D:
+	if DirAccess.dir_exists_absolute(path):
+		var frames := _load_frame_textures(path)
+		if frames.is_empty():
+			return null
+		if frames.size() > 256:
+			printerr('[添加着色器贴图] 序列帧超过 256 张，只取前 256 帧')
+		var count := mini(frames.size(), 256)
+		var anim := AnimatedTexture.new()
+		anim.frames = count
+		# Godot 4 的 AnimatedTexture 没有 fps 属性：逐帧设时长（秒，1/fps），
+		# speed_scale 保持 1，shader 采样到的就是当前帧
+		var duration := 1.0 / maxf(fps, 0.1)
+		for i in count:
+			anim.set_frame_texture(i, frames[i])
+			anim.set_frame_duration(i, duration)
+		return anim
+	return _load_texture_any(path)
+
+
+func _load_frame_textures(dir_path: String) -> Array[Texture2D]:
+	var frames: Array[Texture2D] = []
+	var dir := DirAccess.open(dir_path)
+	if dir == null:
+		return frames
+	var names: Array = []
+	dir.list_dir_begin()
+	var f := dir.get_next()
+	while f != '':
+		if not dir.current_is_dir() and f.get_extension().to_lower() in ['png', 'jpg', 'jpeg', 'webp']:
+			names.append(f)
+		f = dir.get_next()
+	dir.list_dir_end()
+	names.sort()   # 文件名排序即帧序
+	for n in names:
+		var tex := _load_texture_any(dir_path.path_join(n))
+		if tex != null:
+			frames.append(tex)
+	return frames
+
+
+## res:// 内置贴图走 load（吃导入资源）；外置文件走 Image.load_from_file
+func _load_texture_any(path: String) -> Texture2D:
+	if path.begins_with('res://'):
+		var res = load(path)
+		if res is Texture2D:
+			return res
+	return _load_external_image(path)

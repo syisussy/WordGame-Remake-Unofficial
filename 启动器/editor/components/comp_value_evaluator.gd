@@ -23,6 +23,9 @@ func _build() -> void:
 			return bindings.any(func(b): return str(b.get('kind', 'variable')) == 'constant' and not bool(b.get('ambiguous', false)))
 		return true
 	)
+	# 常量宏只由自定义物件预设编辑器注入，普通高级物件不显示此求值类型。
+	if not (spec.get('custom_macros', []) as Array).is_empty() and not _modes.has('macro'):
+		_modes.append('macro')
 	if _modes.is_empty():
 		_modes = ['expression']
 	if not _modes.has(str(_argument.get('mode', ''))):
@@ -95,6 +98,11 @@ func _converted_value(mode: String, old: Variant) -> Variant:
 			if str(old) != '' and bindings.any(func(binding): return str(binding.get('name', '')) == str(old)):
 				return str(old)
 			return str(bindings[0].get('name', '')) if not bindings.is_empty() else ''
+		'macro':
+			for macro in spec.get('custom_macros', []):
+				if str(macro.get('name', '')) == str(old):
+					return str(old)
+			return _default_value('macro')
 		'text', 'multiline', 'single_text': return str(old) if old != null else ''
 		'expression':
 			if old == null: return ''
@@ -113,6 +121,9 @@ func _default_value(mode: String) -> Variant:
 		'color': return [1.0, 1.0, 1.0, 1.0]
 		'move_event': return CommandBlocks.default_move_event('wait')
 		'json_array': return null
+		'macro':
+			var macros: Array = spec.get('custom_macros', [])
+			return str(macros[0].get('name', '')) if not macros.is_empty() else ''
 	return ''
 
 func _rebuild_editor() -> void:
@@ -127,6 +138,7 @@ func _rebuild_editor() -> void:
 		'multiline': _build_multiline()
 		'item': _build_item()
 		'resource': _build_resource()
+		'macro': _build_macro()
 		'variable', 'constant': _build_binding(mode)
 		'direction': _build_direction()
 		'position': _build_position()
@@ -228,7 +240,8 @@ func _build_resource() -> void:
 	var current := str(_argument.get('value', ''))
 	var option := _option()
 	if bool(spec.get('resource_allow_empty', false)):
-		option.add_item('停止当前音乐 · 空路径')
+		var empty_label := '基础着色 · 空路径' if str(spec.get('resource_kind', '')) == 'shaders' else '停止当前音乐 · 空路径'
+		option.add_item(empty_label)
 		option.set_item_metadata(option.item_count - 1, '')
 	elif current.is_empty():
 		option.add_item('请选择已导入资源')
@@ -263,6 +276,33 @@ func _build_resource() -> void:
 func _resources() -> Array:
 	var all: Dictionary = spec.get('resources', {})
 	return all.get(str(spec.get('resource_kind', '')), [])
+
+func _build_macro() -> void:
+	var option := _option()
+	var names: Array = []
+	for macro in spec.get('custom_macros', []):
+		var name := str(macro.get('name', ''))
+		if name.is_empty():
+			continue
+		names.append(name)
+		var content := str(macro.get('value', ''))
+		if content.length() > 24:
+			content = content.substr(0, 24) + '…'
+		option.add_item(name + (' · ' + content if not content.is_empty() else ''))
+		option.set_item_metadata(option.item_count - 1, name)
+	if names.is_empty():
+		option.add_item('请先在预设中定义宏')
+		option.disabled = true
+	else:
+		if not names.has(str(_argument.get('value', ''))):
+			_argument['value'] = names[0]
+		_select_metadata(option, str(_argument.get('value', names[0])))
+	option.item_selected.connect(func(index: int):
+		if not _syncing and index >= 0 and index < names.size():
+			_argument['value'] = str(option.get_item_metadata(index))
+			_emit()
+	)
+	_body.add_child(option)
 
 func _build_binding(kind: String) -> void:
 	var bindings := _bindings_for(kind)

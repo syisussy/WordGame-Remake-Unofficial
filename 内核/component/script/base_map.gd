@@ -12,35 +12,41 @@ const block_w = 60
 @onready
 var camera:Camera2D = $Camera2D
 
-## 摄像机跟随玩家开关（地图数据 camera_follow_player 字段，默认开）。
-## 开启时摄像机每帧吸到玩家身上，且视野所有格被 clamp 在地图范围内；
-## 关闭时摄像机完全交给作者（camera_move 等指令自由摆放，不出图约束解除）
-var camera_follow_player: bool = true
+## 摄像机按轴跟随玩家；关闭的轴保留当前位置，也不受地图边界约束。
+var camera_follow_player_x: bool = true
+var camera_follow_player_y: bool = true
 
 func _process(_delta: float) -> void:
-	if not camera_follow_player:
+	if not camera_follow_player_x and not camera_follow_player_y:
 		return
 	var player = Items.get_node_or_null('player')
 	if player == null:
 		return
-	camera.position = _clamp_camera_to_map(player.position + Vector2(30, 30))
+	var target := camera.position
+	if camera_follow_player_x:
+		target.x = player.position.x + 30
+	if camera_follow_player_y:
+		target.y = player.position.y + 30
+	camera.position = _clamp_camera_to_map(target, camera_follow_player_x, camera_follow_player_y)
 
 ## 把一个期望摄像机中心点 clamp 到"视野所有格都在地图内"的位置。
 ## 地图比视野还小时直接锁地图正中（最小图 31x17 恰好等于视口）
-func _clamp_camera_to_map(p: Vector2) -> Vector2:
+func _clamp_camera_to_map(p: Vector2, clamp_x: bool = true, clamp_y: bool = true) -> Vector2:
 	if camera == null:
 		return p
 	var view: Vector2 = get_viewport_rect().size / camera.zoom
 	var world: Vector2 = Vector2(size + Vector2i.ONE) * block_w
 	var out := p
-	if world.x <= view.x:
-		out.x = world.x * 0.5
-	else:
-		out.x = clampf(p.x, view.x * 0.5, world.x - view.x * 0.5)
-	if world.y <= view.y:
-		out.y = world.y * 0.5
-	else:
-		out.y = clampf(p.y, view.y * 0.5, world.y - view.y * 0.5)
+	if clamp_x:
+		if world.x <= view.x:
+			out.x = world.x * 0.5
+		else:
+			out.x = clampf(p.x, view.x * 0.5, world.x - view.x * 0.5)
+	if clamp_y:
+		if world.y <= view.y:
+			out.y = world.y * 0.5
+		else:
+			out.y = clampf(p.y, view.y * 0.5, world.y - view.y * 0.5)
 	return out
 
 ## 摄像机指令（camera_move/camera_zoom）的落点：跟随开启时落点同样
@@ -269,14 +275,16 @@ func reload(run_on_start: bool = true) -> void:
 	init_split_rules(unpack_table)   # 解字规则表
 	init_pack_rules(pack_table)      # 拼字规则表（自解析格式）
 	init_player(player_init_data)
-	# 首帧直接把摄像机吸到位（跟随时吸玩家、不跟随吸地图正中），
-	# 避免从上一张图的残留位置飞过来
-	if camera_follow_player and Items.get_node_or_null('player') != null:
-		camera.position = _clamp_camera_to_map(
-			Items.get_node_or_null('player').position + Vector2(30, 30))
-	else:
-		camera.position = _clamp_camera_to_map(
-			Vector2(size + Vector2i.ONE) * block_w * 0.5)
+	# 首帧以地图中心为基准，跟随轴吸到玩家，非跟随轴保持地图中心。
+	var initial_camera := Vector2(size + Vector2i.ONE) * block_w * 0.5
+	var initial_player = Items.get_node_or_null('player')
+	if initial_player != null:
+		if camera_follow_player_x:
+			initial_camera.x = initial_player.position.x + 30
+		if camera_follow_player_y:
+			initial_camera.y = initial_player.position.y + 30
+	camera.position = _clamp_camera_to_map(
+		initial_camera, camera_follow_player_x, camera_follow_player_y)
 	init_plot(plot_table)
 	GameData.base_map = self
 	GameData.interpreter = $Items
@@ -286,6 +294,7 @@ func reload(run_on_start: bool = true) -> void:
 		if child.commands_data['on_init_pos'] != -1 and run_on_start: # 新加的 init 事件段，抢在最早的时候执行，第一帧开始前完成
 			child.execute('on_init')
 	GameData.interpreter._tick(GameData._tick_)
+	GameData.interpreter._init_mode = false
 
 	for child in Items.get_children():
 		if run_on_start:
@@ -649,6 +658,8 @@ func init_item(table:String) -> bool:
 			ob.get('show_direction_marker', false),
 			ob.get('footsteps', false)
 		)
+		if ob.has('shader_ref') and ob['shader_ref'] is String:
+			item.set_shader(ob['shader_ref'])
 	return true
 
 func init_player(data:Dictionary) -> bool:
@@ -678,6 +689,8 @@ func init_player(data:Dictionary) -> bool:
 		data.get('show_direction_marker', true),
 		data.get('footsteps', true)
 	)
+	if data.has('shader_ref') and data['shader_ref'] is String:
+		player.set_shader(data['shader_ref'])
 	return true
 
 @onready

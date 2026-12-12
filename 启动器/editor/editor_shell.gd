@@ -13,6 +13,7 @@ extends CanvasLayer
 signal action_requested(action: String)
 
 const ExternalResources = preload('res://editor/external_resources.gd')
+const SelectionTranslator = preload('res://editor/selection_translator.gd')
 
 # ---------- 菜单数据 ----------
 # 每项：{label 显示名, key 快捷键(同时用于显示与真绑定), act 动作 id, on 是否可用}
@@ -42,7 +43,7 @@ const MENUS: Array = [
 			{'label': '导入 ZIP 地图包...', 'act': 'import_zip', 'on': false},
 			{'label': '导出为...', 'arrow': true, 'act': 'export', 'on': false},
 			{'sep': true},
-			{'label': '地图包设置', 'act': 'pack_settings', 'on': false},
+			{'label': '地图包设置', 'act': 'pack_settings', 'on': true},
 		]
 	},
 	{
@@ -59,8 +60,8 @@ const MENUS: Array = [
 	{
 		'title': '编辑',
 		'items': [
-			{'label': '撤销', 'key': 'Ctrl+Z', 'act': 'undo', 'on': false},
-			{'label': '重做', 'key': 'Ctrl+Shift+Z', 'act': 'redo', 'on': false},
+			{'label': '撤销', 'key': 'Ctrl+Z', 'act': 'undo', 'on': true},
+			{'label': '重做', 'key': 'Ctrl+Shift+Z', 'act': 'redo', 'on': true},
 			{'sep': true},
 			{'label': '剪切', 'key': 'Ctrl+X', 'act': 'cut', 'on': true},
 			{'label': '复制', 'key': 'Ctrl+C', 'act': 'copy', 'on': true},
@@ -127,12 +128,32 @@ var _object_count: Label
 var _status_cell: Label
 var _status_tool: Label
 var _status_selection: Label
+var _selection_translator: SelectionTranslator
+# 全地图包快照式撤销：物件 / 玩家 / 元数据 / 所有关卡共用一条时间线。
+var _undo_stack: Array = []
+var _redo_stack: Array = []
+var _undo_last_key := ''
+var _undo_last_msec := 0
+const UNDO_LIMIT := 1000
+const UNDO_COALESCE_MSEC := 1000
 var _zoom_button: Button
 var _refreshing_list := false
 var _list_selection_pending := false
 var _rename_dialog: ConfirmationDialog
 var _rename_edit: LineEdit
 var _rename_id := -1
+var _tag_dialog: ConfirmationDialog
+var _tag_edit: LineEdit
+var _tag_hint: Label
+var _tag_error: Label
+var _tag_mode := ''
+var _tag_item_ids: Array = []
+var _tag_view_dialog: AcceptDialog
+var _tag_view_list: ItemList
+var _tag_view_summary: Label
+var _tag_view_status: Label
+var _tag_copy_button: Button
+var _tag_copy_all_button: Button
 var _scene_dialog: ConfirmationDialog
 var _scene_edit: LineEdit
 var _scene_mode := ''
@@ -141,6 +162,12 @@ var _scene_delete_dialog: ConfirmationDialog
 var _scene_delete_id := ''
 var _resource_dialog
 var _builtin_dialog
+var _pack_settings_dialog
+## 自定义物件预设：预设名 → {base, writable, item}
+var _custom_presets: Dictionary = {}
+var _custom_dialog
+var _custom_delete_dialog: ConfirmationDialog
+var _custom_delete_name := ''
 var _dragging := false
 var _drag_origins: Dictionary = {}
 var _drag_delta := Vector2i.ZERO
@@ -165,6 +192,13 @@ var _level: Dictionary = {}
 var _level_id := ''
 var _level_ids: Array = []
 var _player: Dictionary = {}
+# 编辑器读取 / 写入过的地图包 JSON 内容指纹，用于阻止静默覆盖外部修改。
+var _disk_signatures: Dictionary = {}
+var _external_dialog: AcceptDialog
+var _external_summary: Label
+var _external_list: ItemList
+var _external_overwrite: Callable
+var _external_after_reload: Callable
 
 # ---------- 工作区 / 放置系统 / 选中 ----------
 
@@ -206,6 +240,11 @@ func _build_palette() -> void:
 	var root := get_node_or_null('ColorRect/物件栏/ScrollContainer/MarginContainer/分栏') as HBoxContainer
 	if root == null:
 		return
+	# 支持重建（自定义物件增删/编辑后刷新按钮）
+	for c in root.get_children():
+		root.remove_child(c)
+		c.queue_free()
+	_palette_buttons.clear()
 	for group in PALETTE_GROUPS:
 		var box := VBoxContainer.new()
 		box.add_theme_constant_override('separation', 5)
@@ -223,44 +262,135 @@ func _build_palette() -> void:
 			var preset: Dictionary = ItemTypes.PRESETS.get(str(item_type), {})
 			if preset.is_empty():
 				continue
-			var b := PaletteItemButton.new()
-			b.item_type = str(item_type)
-			b.display_text = str(preset.get('char', '物'))
-			b.display_color = preset.get('color', Color.WHITE)
-			b.custom_minimum_size = Vector2(56, 56)
-			b.focus_mode = Control.FOCUS_NONE
-			b.tooltip_text = str(preset.get('label', '物件')) + '\n单击后放置，或拖到画布\nShift 连放 · 右键取消'
-			EditorTheme.style_button(b, 'palette')
-			var content := VBoxContainer.new()
-			content.set_anchors_preset(Control.PRESET_FULL_RECT)
-			content.offset_left = 2
-			content.offset_right = -2
-			content.offset_top = 4
-			content.offset_bottom = -4
-			content.alignment = BoxContainer.ALIGNMENT_CENTER
-			content.add_theme_constant_override('separation', 0)
-			content.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			b.add_child(content)
-			var glyph := Label.new()
-			glyph.text = b.display_text
-			glyph.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-			glyph.add_theme_font_override('font', EditorTheme.zpix_font())
-			glyph.add_theme_font_size_override('font_size', 25 if glyph.text.length() == 1 else 20)
-			glyph.add_theme_color_override('font_color', b.display_color)
-			glyph.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			content.add_child(glyph)
-			var name_label := Label.new()
-			name_label.text = str(preset.get('label', ''))
-			name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-			name_label.add_theme_font_size_override('font_size', 9)
-			name_label.add_theme_color_override('font_color', EditorTheme.C_MUTED)
-			name_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			content.add_child(name_label)
-			buttons.add_child(b)
+			buttons.add_child(_make_palette_button(str(item_type), preset))
 		if group != PALETTE_GROUPS.back():
 			var sep := VSeparator.new()
 			sep.size_flags_vertical = Control.SIZE_EXPAND_FILL
 			root.add_child(sep)
+	# 自定义物件：地图包声明了什么就显示什么，最后固定一个「新建」按钮
+	var sep2 := VSeparator.new()
+	sep2.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	root.add_child(sep2)
+	var cbox := VBoxContainer.new()
+	cbox.add_theme_constant_override('separation', 5)
+	cbox.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	root.add_child(cbox)
+	var ctitle := Label.new()
+	ctitle.text = '自定义物件'
+	ctitle.add_theme_font_size_override('font_size', 10)
+	ctitle.add_theme_color_override('font_color', EditorTheme.C_MUTED)
+	cbox.add_child(ctitle)
+	var cbuttons := HBoxContainer.new()
+	cbuttons.add_theme_constant_override('separation', 5)
+	cbox.add_child(cbuttons)
+	var names := _custom_presets.keys()
+	names.sort()
+	for name in names:
+		var key := 'custom:' + str(name)
+		var preset: Dictionary = ItemTypes.PRESETS.get(key, {})
+		if preset.is_empty():
+			continue
+		cbuttons.add_child(_make_palette_button(key, preset))
+	var add_btn := PaletteItemButton.new()
+	add_btn.item_type = ''
+	add_btn.display_text = '＋'
+	add_btn.display_color = EditorTheme.C_TEAL
+	add_btn.custom_minimum_size = Vector2(56, 56)
+	add_btn.focus_mode = Control.FOCUS_NONE
+	add_btn.tooltip_text = '新建自定义物件\n基于高级物件或汇编物件，声明存在 地图包/编辑器文件/自定义物件/'
+	EditorTheme.style_button(add_btn, 'palette')
+	var add_content := VBoxContainer.new()
+	add_content.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_content.offset_left = 2
+	add_content.offset_right = -2
+	add_content.offset_top = 4
+	add_content.offset_bottom = -4
+	add_content.alignment = BoxContainer.ALIGNMENT_CENTER
+	add_content.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_btn.add_child(add_content)
+	var add_glyph := Label.new()
+	add_glyph.text = '＋'
+	add_glyph.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	add_glyph.add_theme_font_override('font', EditorTheme.zpix_font())
+	add_glyph.add_theme_font_size_override('font_size', 25)
+	add_glyph.add_theme_color_override('font_color', EditorTheme.C_TEAL)
+	add_glyph.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_content.add_child(add_glyph)
+	var add_label := Label.new()
+	add_label.text = '新建'
+	add_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	add_label.add_theme_font_size_override('font_size', 9)
+	add_label.add_theme_color_override('font_color', EditorTheme.C_MUTED)
+	add_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_content.add_child(add_label)
+	add_btn.pressed.connect(_open_new_custom_preset)
+	cbuttons.add_child(add_btn)
+
+## 物件栏按钮（标准/自定义共用）。自定义额外提供右键「编辑物件预设」。
+func _make_palette_button(item_type: String, preset: Dictionary) -> PaletteItemButton:
+	var b := PaletteItemButton.new()
+	b.item_type = item_type
+	b.display_text = str(preset.get('char', '物'))
+	b.display_color = preset.get('color', Color.WHITE)
+	b.custom_minimum_size = Vector2(56, 56)
+	b.focus_mode = Control.FOCUS_NONE
+	b.tooltip_text = str(preset.get('label', '物件')) + '\n单击后放置，或拖到画布\nShift 连放 · 右键取消'
+	if item_type.begins_with('custom:'):
+		b.tooltip_text += '\n右键：编辑物件预设 / 删除'
+		b.gui_input.connect(func(ev): _on_custom_palette_input(ev, item_type))
+	EditorTheme.style_button(b, 'palette')
+	var content := VBoxContainer.new()
+	content.set_anchors_preset(Control.PRESET_FULL_RECT)
+	content.offset_left = 2
+	content.offset_right = -2
+	content.offset_top = 4
+	content.offset_bottom = -4
+	content.alignment = BoxContainer.ALIGNMENT_CENTER
+	content.add_theme_constant_override('separation', 0)
+	content.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	b.add_child(content)
+	var glyph := Label.new()
+	glyph.text = b.display_text
+	glyph.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	glyph.add_theme_font_override('font', EditorTheme.zpix_font())
+	glyph.add_theme_font_size_override('font_size', 25 if glyph.text.length() == 1 else 20)
+	glyph.add_theme_color_override('font_color', b.display_color)
+	glyph.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	content.add_child(glyph)
+	var name_label := Label.new()
+	name_label.text = str(preset.get('label', ''))
+	name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	name_label.add_theme_font_size_override('font_size', 9)
+	name_label.add_theme_color_override('font_color', EditorTheme.C_MUTED)
+	name_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	content.add_child(name_label)
+	return b
+
+## 重建物件栏（自定义预设增删/改字面后调用）
+func _rebuild_palette() -> void:
+	_build_palette()
+	var root := get_node_or_null('ColorRect/物件栏/ScrollContainer/MarginContainer/分栏')
+	if root != null:
+		_collect_palette(root)
+	_connect_palette_buttons()
+	if _tool.begins_with('custom:') and not ItemTypes.PRESETS.has(_tool):
+		_cancel_tool()
+	_refresh_tool_buttons()
+
+func _connect_palette_buttons() -> void:
+	for b in _palette_buttons:
+		var t := str((b as PaletteItemButton).item_type)
+		if t == '':
+			continue
+		b.pressed.connect(_select_tool.bind(t))
+
+## 自定义物件按钮右键菜单
+func _on_custom_palette_input(event: InputEvent, item_type: String) -> void:
+	if not (event is InputEventMouseButton) or not event.pressed \
+			or event.button_index != MOUSE_BUTTON_RIGHT:
+		return
+	var name := item_type.substr(7)
+	_show_custom_preset_menu(name, event.global_position)
 
 func _setup_placement() -> void:
 	_build_palette()
@@ -273,11 +403,7 @@ func _setup_placement() -> void:
 		_collect_palette(root)
 	if _palette_buttons.is_empty():
 		push_warning('editor_shell: 物件栏没有可放置按钮')
-	for b in _palette_buttons:
-		var t := str((b as PaletteItemButton).item_type)
-		if t == '':
-			continue
-		b.pressed.connect(_select_tool.bind(t))
+	_connect_palette_buttons()
 	if _stage.has_signal('place_requested'):
 		_stage.connect('place_requested', _on_place)
 	if _stage.has_signal('cell_left'):
@@ -337,6 +463,7 @@ func _setup_object_list() -> void:
 		return
 	_object_list.item_selected.connect(_on_object_item_selected)
 	_object_list.multi_selected.connect(_on_object_multi_selected)
+	_object_list.gui_input.connect(_on_object_list_gui_input)
 
 func _on_object_item_selected(_index: int) -> void:
 	_queue_object_list_selection()
@@ -404,6 +531,28 @@ func _sync_object_list_selection() -> void:
 			_object_list.select(i, false)
 	_refreshing_list = false
 
+## 物件列表右键：保留已有多选；单选自定义物件仍可打开预设菜单。
+func _on_object_list_gui_input(event: InputEvent) -> void:
+	if _object_list == null or not (event is InputEventMouseButton) \
+			or not event.pressed or event.button_index != MOUSE_BUTTON_RIGHT:
+		return
+	var idx := _object_list.get_item_at_position(event.position, true)
+	if idx < 0:
+		return
+	var id := int(_object_list.get_item_metadata(idx))
+	var it := _item_by_id(id)
+	if it.is_empty():
+		return
+	if not (_selection.size() > 1 and _selection.has(id)):
+		_selection = [id]
+		_refresh_selection()
+		_open_inspector()
+	var cname := str(it.get('custom', ''))
+	if _selection.size() == 1 and cname != '':
+		_show_custom_preset_menu(cname, event.global_position)
+	else:
+		_show_context_menu(event.global_position)
+
 func _setup_canvas_controls() -> void:
 	if _stage == null:
 		return
@@ -469,6 +618,7 @@ func _on_place(x: int, y: int, keep_tool: bool, item_type: String) -> void:
 	var it := ItemTypes.place_item(item_type, x, y, _all_objects())
 	if it.is_empty():
 		return
+	_record_undo('放置物件 ' + item_type)
 	it['id'] = _next_id
 	_next_id += 1
 	_items.append(it)
@@ -566,6 +716,8 @@ func _on_item_drag_commit(raw: Vector2i) -> void:
 	if not _dragging:
 		return
 	_drag_delta = _clamped_drag_delta(raw)
+	if _drag_delta != Vector2i.ZERO:
+		_record_undo('拖动物件')
 	for it in _all_objects():
 		var id := int(it.get('id', -1))
 		if _drag_origins.has(id):
@@ -619,12 +771,12 @@ func _object_names() -> Array:
 		out.append(str(it.get('name', '')))
 	return out
 
-## 把关卡里的 size（格数）推给舞台画布
-func _sync_stage_map_size() -> void:
+## 把关卡里的 size（格数）推给舞台画布；撤销恢复时 refit=false 保留当前镜头。
+func _sync_stage_map_size(refit: bool = true) -> void:
 	if _stage == null:
 		return
 	var sz: Array = _level.get('size', [StageCanvas.MIN_COLS, StageCanvas.MIN_ROWS])
-	_stage.call('set_map_size', int(sz[0]), int(sz[1]))
+	_stage.call('set_map_size', int(sz[0]), int(sz[1]), refit)
 
 func _refresh_items() -> void:
 	if _stage != null:
@@ -641,6 +793,15 @@ func _refresh_selection() -> void:
 func _delete_selection() -> void:
 	if _selection.is_empty():
 		return
+	var has_removable := false
+	for it in _items:
+		if _selection.has(int(it.get('id', -1))):
+			has_removable = true
+			break
+	if not has_removable:
+		_set_transient_status('玩家不能删除', EditorTheme.C_DANGER)
+		return
+	_record_undo('删除物件')
 	var keep: Array = []
 	var blocked_player := false
 	for it in _items:
@@ -731,6 +892,7 @@ func _paste() -> void:
 		origin.x = mini(origin.x, int(pv0[0]))
 		origin.y = mini(origin.y, int(pv0[1]))
 	var anchor := _paste_anchor()
+	_record_undo('粘贴物件')
 	var made: Array = []
 	for src in entries:
 		var it: Dictionary = (src as Dictionary).duplicate(true)
@@ -803,6 +965,68 @@ func _pack_root() -> String:
 func _level_path(id: String) -> String:
 	return _pack_path.path_join('地图组').path_join(id + '.json')
 
+func _disk_path(path: String) -> String:
+	return path.replace('\\', '/')
+
+func _remember_disk_file(path: String) -> void:
+	var key := _disk_path(path)
+	if FileAccess.file_exists(key):
+		_disk_signatures[key] = FileAccess.get_md5(key)
+	else:
+		_disk_signatures.erase(key)
+
+func _forget_disk_file(path: String) -> void:
+	_disk_signatures.erase(_disk_path(path))
+
+func _managed_pack_paths() -> Array:
+	var out: Array = []
+	if _pack_path.is_empty():
+		return out
+	out.append(_disk_path(_pack_path.path_join('元数据.json')))
+	out.append(_disk_path(_pack_path.path_join('提示表.json')))
+	for id in _scan_level_ids():
+		out.append(_disk_path(_level_path(str(id))))
+	var dir := DirAccess.open(_custom_dir())
+	if dir != null:
+		for file in dir.get_files():
+			if file.ends_with('.json'):
+				out.append(_disk_path(_custom_dir().path_join(file)))
+	return out
+
+func _capture_disk_signatures() -> void:
+	_disk_signatures.clear()
+	for path in _managed_pack_paths():
+		_remember_disk_file(path)
+
+## 返回磁盘内容与编辑器基准不同的文件。候选为空时检查整个受管地图包。
+func _external_modified_paths(candidates: Array = []) -> Array:
+	var paths := candidates.duplicate()
+	if paths.is_empty():
+		paths = _managed_pack_paths()
+		# 已被外部删除的文件也要列入检查。
+		for path in _disk_signatures:
+			if not paths.has(path):
+				paths.append(path)
+	var changed: Array = []
+	for raw_path in paths:
+		var path := _disk_path(str(raw_path))
+		var exists := FileAccess.file_exists(path)
+		if not _disk_signatures.has(path):
+			if exists:
+				changed.append(path)
+			continue
+		if not exists or str(_disk_signatures[path]) != FileAccess.get_md5(path):
+			changed.append(path)
+	return changed
+
+func _guard_external_changes(candidates: Array, overwrite: Callable,
+		after_reload: Callable = Callable()) -> bool:
+	var changed := _external_modified_paths(candidates)
+	if changed.is_empty():
+		return true
+	_show_external_conflict(changed, overwrite, after_reload)
+	return false
+
 func _read_json_file(path: String):
 	if not FileAccess.file_exists(path):
 		return null
@@ -820,6 +1044,7 @@ func _write_json_file(path: String, data) -> bool:
 		return false
 	fa.store_string(JSON.stringify(data, '\t'))
 	fa.close()
+	_remember_disk_file(path)
 	return true
 
 ## JSON 读取后会把整数变成浮点；写回内核前统一还原。
@@ -873,8 +1098,12 @@ func _load_pack() -> void:
 		_player = ItemTypes.player_defaults()
 		_player['id'] = PLAYER_ID
 		_player['name'] = 'player'
+		_custom_presets.clear()
+		ItemTypes.set_custom_presets({})
+		_disk_signatures.clear()
 		return
 	_has_pack = true
+	_load_custom_presets()
 	var m = _read_json_file(_pack_path.path_join('元数据.json'))
 	_meta = m if m is Dictionary else {}
 	if not _meta.has('name'):
@@ -906,8 +1135,9 @@ func _load_pack() -> void:
 		_meta['main'] = wanted
 	var data = _read_json_file(_level_path(wanted))
 	_apply_level(data if data is Dictionary else _new_level(), wanted)
+	_capture_disk_signatures()
 
-func _apply_level(data: Dictionary, id: String) -> void:
+func _apply_level(data: Dictionary, id: String, refit: bool = true) -> void:
 	_level_id = id
 	_level = data
 	_normalize_level(_level)
@@ -937,7 +1167,9 @@ func _apply_level(data: Dictionary, id: String) -> void:
 		_items.append(it)
 	_next_id = _items.size() + 1
 	_selection.clear()
-	_sync_stage_map_size()
+	_sync_stage_map_size(refit)
+	# 刚从磁盘进入场景时，以这次实际读取的内容作为新的外部修改基准。
+	_remember_disk_file(_level_path(id))
 
 func _normalize_level(data: Dictionary) -> void:
 	if not (data.get('size') is Array) or (data['size'] as Array).size() < 2:
@@ -960,11 +1192,226 @@ func _normalize_level(data: Dictionary) -> void:
 		if not (data.get(key) is String):
 			data[key] = ''
 
-func _save_pack(show_status: bool = true) -> bool:
+func _capture_undo_state() -> Dictionary:
+	var levels: Dictionary = {}
+	for id in _scan_level_ids():
+		var data = _read_json_file(_level_path(str(id)))
+		if data is Dictionary:
+			levels[str(id)] = data
+	# 当前关卡以内存为准，不能只读磁盘（用户可能还没按保存）。
+	if _has_pack and not _level_id.is_empty():
+		var current := _level.duplicate(true)
+		var player := _player.duplicate(true)
+		player.erase('id')
+		player.erase('name')
+		current['player_init_data'] = player
+		var items: Array = []
+		for it in _items:
+			var copy: Dictionary = it.duplicate(true)
+			copy.erase('id')
+			items.append(copy)
+		current['items_init_table'] = items
+		levels[_level_id] = current
+	return {
+		'meta': _meta.duplicate(true),
+		'hints': _hints.duplicate(true),
+		'levels': levels,
+		'custom': _read_custom_preset_files(),
+		'current': _level_id,
+		'selection': _selection.duplicate(),
+	}
+
+func _record_undo(label: String, coalesce_key: String = '') -> void:
+	if not _has_pack:
+		return
+	var now := Time.get_ticks_msec()
+	var merge := not coalesce_key.is_empty() and coalesce_key == _undo_last_key \
+			and now - _undo_last_msec <= UNDO_COALESCE_MSEC and not _undo_stack.is_empty()
+	if not merge:
+		_undo_stack.append({'state': _capture_undo_state(), 'label': label})
+		if _undo_stack.size() > UNDO_LIMIT:
+			_undo_stack.pop_front()
+	_undo_last_key = coalesce_key
+	_undo_last_msec = now
+	# 任何新修改都会截断重做分支，即使它与上一笔输入合并。
+	_redo_stack.clear()
+
+func _show_external_conflict(paths: Array, overwrite: Callable,
+		after_reload: Callable = Callable()) -> void:
+	if _external_dialog != null and _external_dialog.visible:
+		return
+	_external_overwrite = overwrite
+	_external_after_reload = after_reload
+	if _external_dialog == null:
+		_external_dialog = AcceptDialog.new()
+		_external_dialog.title = '检测到外部修改'
+		_external_dialog.min_size = Vector2i(580, 340)
+		_external_dialog.theme = EditorTheme.create_theme()
+		EditorTheme.style_dialog(_external_dialog)
+		_external_dialog.get_ok_button().text = '取消'
+		var reload_button := _external_dialog.add_button('重新加载磁盘版本', true, 'reload')
+		var overwrite_button := _external_dialog.add_button('仍然覆盖', true, 'overwrite')
+		EditorTheme.style_button(reload_button, 'accent')
+		EditorTheme.style_button(overwrite_button, 'danger')
+		var root := VBoxContainer.new()
+		root.custom_minimum_size = Vector2(540, 230)
+		root.add_theme_constant_override('separation', 10)
+		_external_dialog.add_child(root)
+		_external_summary = CompBase.mk_label('', CompBase.ui_font(), 12, EditorTheme.C_TEXT)
+		_external_summary.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		_external_summary.custom_minimum_size = Vector2(0, 76)
+		root.add_child(_external_summary)
+		_external_list = ItemList.new()
+		_external_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_external_list.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		root.add_child(_external_list)
+		_external_dialog.custom_action.connect(_on_external_conflict_action)
+		_external_dialog.confirmed.connect(_clear_external_conflict)
+		_external_dialog.canceled.connect(_clear_external_conflict)
+		add_child(_external_dialog)
+	_external_summary.text = '以下文件已被其他程序修改，当前操作已暂停。\n' \
+			+ '重新加载会丢弃编辑器未保存的内容；仍然覆盖会以编辑器内容写回。'
+	_external_list.clear()
+	for raw_path in paths:
+		var path := _disk_path(str(raw_path))
+		_external_list.add_item(path.trim_prefix(_disk_path(_pack_path) + '/'), null, false)
+	_external_dialog.popup_centered()
+
+func _clear_external_conflict() -> void:
+	_external_overwrite = Callable()
+	_external_after_reload = Callable()
+
+func _on_external_conflict_action(action: String) -> void:
+	var overwrite := _external_overwrite
+	var after_reload := _external_after_reload
+	_clear_external_conflict()
+	_external_dialog.hide()
+	if action == 'overwrite':
+		if overwrite.is_valid():
+			overwrite.call()
+		return
+	if action == 'reload':
+		_reload_pack_from_disk()
+		if after_reload.is_valid():
+			after_reload.call()
+
+func _reload_pack_from_disk() -> void:
+	var wanted := _level_id
+	_undo_stack.clear()
+	_redo_stack.clear()
+	_undo_last_key = ''
+	_load_pack()
+	if not _has_pack:
+		return
+	if wanted != _level_id and _level_ids.has(wanted):
+		var data = _read_json_file(_level_path(wanted))
+		_apply_level(data if data is Dictionary else _new_level(), wanted)
+	_capture_disk_signatures()
+	_rebuild_palette()
+	_refresh_items()
+	_refresh_selection()
+	_open_inspector()
+	_set_transient_status('已重新加载磁盘版本，未保存的编辑器修改已丢弃', EditorTheme.C_YELLOW)
+
+func _restore_undo_state(state: Dictionary) -> void:
+	if not _has_pack:
+		return
+	var custom_before := _custom_presets.duplicate(true)
+	var levels: Dictionary = state.get('levels', {})
+	var wanted: Array = levels.keys()
+	# 先移除快照之后新增的场景，再重写快照内所有文件；改名也会因此双向恢复。
+	for id in _scan_level_ids():
+		if not wanted.has(str(id)):
+			DirAccess.remove_absolute(_level_path(str(id)))
+	_write_json_file(_pack_path.path_join('元数据.json'), state.get('meta', {}))
+	_write_json_file(_pack_path.path_join('提示表.json'), state.get('hints', {}))
+	for id in wanted:
+		_write_json_file(_level_path(str(id)), levels[id])
+	# 自定义物件预设文件也进撤销时间线：删掉快照之后新增的，重写快照里的
+	var custom_wanted: Dictionary = state.get('custom', {})
+	var cdir := _custom_dir()
+	DirAccess.make_dir_recursive_absolute(cdir)
+	var cdir_access := DirAccess.open(cdir)
+	if cdir_access != null:
+		for f in cdir_access.get_files():
+			if f.ends_with('.json') and not custom_wanted.has(f.get_basename()):
+				DirAccess.remove_absolute(cdir.path_join(f))
+	for cname in custom_wanted:
+		_write_json_file(cdir.path_join(str(cname) + '.json'), custom_wanted[cname])
+	_load_custom_presets()
+	_meta = (state.get('meta', {}) as Dictionary).duplicate(true)
+	_hints = (state.get('hints', {}) as Dictionary).duplicate(true)
+	_level_ids = wanted.duplicate()
+	_level_ids.sort()
+	if _level_ids.is_empty():
+		_level_ids = ['home_0']
+		levels['home_0'] = _new_level()
+		_write_json_file(_level_path('home_0'), levels['home_0'])
+	var current := str(state.get('current', ''))
+	if not _level_ids.has(current):
+		current = str(_meta.get('main', ''))
+	if not _level_ids.has(current):
+		current = str(_level_ids[0])
+	# 快照只恢复数据，不重新适配镜头；保留用户当前的平移和缩放。
+	_apply_level((levels[current] as Dictionary).duplicate(true), current, false)
+	_selection.clear()
+	for id in state.get('selection', []):
+		if not _item_by_id(int(id)).is_empty():
+			_selection.append(int(id))
+	_undo_last_key = ''
+	if custom_before != _custom_presets:
+		_rebuild_palette()
+	_refresh_items()
+	_refresh_selection()
+	_open_inspector()
+	_capture_disk_signatures()
+
+func _do_undo() -> void:
+	if _undo_stack.is_empty():
+		_set_transient_status('没有可撤销的操作', EditorTheme.C_MUTED)
+		return
+	if not _guard_external_changes([], func(): _do_undo_unchecked()):
+		return
+	_do_undo_unchecked()
+
+func _do_undo_unchecked() -> void:
+	var entry: Dictionary = _undo_stack.pop_back()
+	_redo_stack.append({'state': _capture_undo_state(), 'label': entry['label']})
+	_restore_undo_state(entry['state'])
+	_set_transient_status('已撤销：' + str(entry['label']), EditorTheme.C_TEAL)
+
+func _do_redo() -> void:
+	if _redo_stack.is_empty():
+		_set_transient_status('没有可重做的操作', EditorTheme.C_MUTED)
+		return
+	if not _guard_external_changes([], func(): _do_redo_unchecked()):
+		return
+	_do_redo_unchecked()
+
+func _do_redo_unchecked() -> void:
+	var entry: Dictionary = _redo_stack.pop_back()
+	_undo_stack.append({'state': _capture_undo_state(), 'label': entry['label']})
+	_restore_undo_state(entry['state'])
+	_set_transient_status('已重做：' + str(entry['label']), EditorTheme.C_TEAL)
+
+func _save_pack(show_status: bool = true, force: bool = false,
+		after: Callable = Callable()) -> bool:
 	if not _has_pack:
 		if show_status:
 			_set_transient_status('未打开地图包，无法保存', EditorTheme.C_DANGER)
 		return false
+	if not force:
+		var paths: Array = [
+			_disk_path(_pack_path.path_join('元数据.json')),
+			_disk_path(_level_path(_level_id)),
+		]
+		var overwrite := func():
+			_save_pack(show_status, true, after)
+		var after_reload := func():
+			if after.is_valid():
+				after.call()
+		if not _guard_external_changes(paths, overwrite, after_reload):
+			return false
 	var f := get_viewport().gui_get_focus_owner()
 	if f != null:
 		f.release_focus()
@@ -985,6 +1432,8 @@ func _save_pack(show_status: bool = true) -> bool:
 			_set_transient_status('已保存地图包 · 当前关卡 %s' % _level_id, EditorTheme.C_TEAL)
 		else:
 			_set_transient_status('保存失败，请检查地图包目录权限', EditorTheme.C_DANGER)
+	if ok and after.is_valid():
+		after.call()
 	return ok
 
 func _open_hint_table() -> void:
@@ -996,6 +1445,269 @@ func _open_hint_table() -> void:
 		_write_json_file(path, _hints)
 	_set_transient_status('已打开提示表：' + path, EditorTheme.C_MUTED)
 	OS.shell_open(path)
+
+## 地图包设置：元数据 + 自定义状态（元数据 new_settings）。
+## 对话框只改副本，确认后回到这里记撤销、写盘，保持整包撤销时间线一致
+func _open_pack_settings() -> void:
+	if not _has_pack:
+		_set_transient_status('未打开地图包，无法编辑元数据', EditorTheme.C_DANGER)
+		return
+	if _pack_settings_dialog != null and not is_instance_valid(_pack_settings_dialog):
+		_pack_settings_dialog = null
+	if _pack_settings_dialog != null and not _pack_settings_dialog.visible:
+		_pack_settings_dialog.queue_free()
+		_pack_settings_dialog = null
+	if _pack_settings_dialog == null:
+		_pack_settings_dialog = load('res://editor/pack_settings_dialog.gd').new()
+		_pack_settings_dialog.settings_saved.connect(_on_pack_settings_saved)
+		add_child(_pack_settings_dialog)
+	_pack_settings_dialog.call('open_pack', _pack_path, _meta)
+
+func _on_pack_settings_saved(meta: Dictionary) -> void:
+	_record_undo('地图包设置')
+	_meta = meta
+	_save_pack(true)
+
+# ---------- 自定义物件预设 ----------
+## 声明目录：地图包/编辑器文件/自定义物件/<预设名>.json
+## 预设 = {base: advanced|program, writable: [分组 id], macros: [{name, value}], item: 内核物件字段}
+
+func _custom_dir() -> String:
+	return _pack_path.path_join('编辑器文件').path_join('自定义物件')
+
+func _load_custom_presets() -> void:
+	_custom_presets.clear()
+	var dir := DirAccess.open(_custom_dir())
+	if dir != null:
+		dir.list_dir_begin()
+		var f := dir.get_next()
+		while f != '':
+			if not dir.current_is_dir() and f.ends_with('.json'):
+				var pname := f.get_basename()
+				var data = _read_json_file(_custom_dir().path_join(f))
+				if data is Dictionary:
+					_custom_presets[pname] = _normalize_custom_preset(data)
+				else:
+					_set_transient_status('自定义物件预设解析失败：' + f, EditorTheme.C_DANGER)
+			f = dir.get_next()
+		dir.list_dir_end()
+	ItemTypes.set_custom_presets(_custom_presets)
+
+func _normalize_custom_preset(data: Dictionary) -> Dictionary:
+	var out: Dictionary = data.duplicate(true)
+	var base := str(out.get('base', 'advanced'))
+	out['base'] = base if base in ['advanced', 'program'] else 'advanced'
+	# 手写文件可能缺字段：以内核缺省条目打底，再覆盖文件里的值
+	var item: Dictionary = ItemTypes.item_defaults()
+	var raw = out.get('item')
+	if raw is Dictionary:
+		for k in raw:
+			item[str(k)] = raw[k]
+	out['item'] = item
+	var writable: Array = []
+	var raw_w = out.get('writable')
+	if raw_w is Array:
+		for g in ItemTypes.CUSTOM_WRITABLE_GROUPS:
+			if (raw_w as Array).has(str(g['id'])):
+				writable.append(str(g['id']))
+	out['writable'] = writable
+	var macros: Array = []
+	var raw_macros = out.get('macros')
+	if raw_macros is Array:
+		for macro in raw_macros:
+			if macro is Dictionary and not str(macro.get('name', '')).strip_edges().is_empty():
+				macros.append({'name': str(macro.get('name', '')).strip_edges(),
+					'value': str(macro.get('value', ''))})
+	out['macros'] = macros
+	return out
+
+## 撤销快照用：磁盘上全部预设文件（原样 JSON）
+func _read_custom_preset_files() -> Dictionary:
+	var out: Dictionary = {}
+	var dir := DirAccess.open(_custom_dir())
+	if dir == null:
+		return out
+	for f in dir.get_files():
+		if f.ends_with('.json'):
+			var data = _read_json_file(_custom_dir().path_join(f))
+			if data is Dictionary:
+				out[f.get_basename()] = data
+	return out
+
+func _open_new_custom_preset() -> void:
+	if not _has_pack:
+		_set_transient_status('未打开地图包，无法添加自定义物件', EditorTheme.C_DANGER)
+		return
+	_ensure_custom_dialog()
+	_custom_dialog.call('open_new', _custom_presets.keys(), ExternalResources.scan(_pack_path))
+
+func _open_custom_preset_editor(name: String) -> void:
+	if not _has_pack:
+		_set_transient_status('未打开地图包，无法编辑自定义物件', EditorTheme.C_DANGER)
+		return
+	if not _custom_presets.has(name):
+		_open_new_custom_preset()
+		return
+	_ensure_custom_dialog()
+	_custom_dialog.call('open_edit', name, _custom_presets[name],
+			_custom_presets.keys(), ExternalResources.scan(_pack_path))
+
+func _ensure_custom_dialog() -> void:
+	if _custom_dialog != null and not is_instance_valid(_custom_dialog):
+		_custom_dialog = null
+	if _custom_dialog != null and not _custom_dialog.visible:
+		_custom_dialog.queue_free()
+		_custom_dialog = null
+	if _custom_dialog == null:
+		_custom_dialog = load('res://editor/custom_preset_dialog.gd').new()
+		_custom_dialog.preset_saved.connect(_on_custom_preset_saved)
+		add_child(_custom_dialog)
+
+func _on_custom_preset_saved(old_name: String, new_name: String, data: Dictionary, macro_renames: Dictionary, force: bool = false) -> void:
+	if not _has_pack:
+		return
+	if not force:
+		var overwrite := func():
+			_on_custom_preset_saved(old_name, new_name, data, macro_renames, true)
+		if not _guard_external_changes([], overwrite):
+			return
+	_record_undo('自定义物件预设 ' + new_name)
+	var dir := _custom_dir()
+	DirAccess.make_dir_recursive_absolute(dir)
+	if old_name != '' and old_name != new_name:
+		var old_path := dir.path_join(old_name + '.json')
+		if FileAccess.file_exists(old_path):
+			var new_path := dir.path_join(new_name + '.json')
+			if DirAccess.rename_absolute(old_path, new_path) == OK:
+				_forget_disk_file(old_path)
+				_remember_disk_file(new_path)
+		_custom_presets.erase(old_name)
+		# 改名后实例的引用跟着改；覆盖标记保留（分组没变）
+		for it in _items:
+			if str(it.get('custom', '')) == old_name:
+				it['custom'] = new_name
+	_custom_presets[new_name] = data
+	_write_json_file(dir.path_join(new_name + '.json'), _normalize_numbers(data))
+	ItemTypes.set_custom_presets(_custom_presets)
+	_sync_custom_items(new_name, macro_renames)
+	# 同步结果要落盘：否则预设文件已更新、当前关卡实例还停在内存里
+	_save_pack(false)
+	_rebuild_palette()
+	_refresh_items()
+	_open_inspector()
+	_set_transient_status('已保存自定义物件预设：' + new_name, EditorTheme.C_TEAL)
+
+## 预设改了 → 地图包里**所有关卡**的该类实例同步（当前关卡走内存，
+## 其它关卡直接改磁盘 JSON）。被实例覆盖的可写分组不动。
+func _sync_custom_items(name: String, macro_renames: Dictionary = {}) -> void:
+	var preset: Dictionary = _custom_presets.get(name, {})
+	if preset.is_empty():
+		return
+	_update_custom_instances(name, _sync_one_custom.bind(preset, macro_renames))
+
+func _sync_one_custom(it: Dictionary, preset: Dictionary, macro_renames: Dictionary) -> void:
+	var overrides: Dictionary = (it.get('custom_macros', {}) as Dictionary).duplicate(true)
+	var migrated := overrides.duplicate(true)
+	# 先统一清理旧键与目标键再写入：交换名称、删除后复用名称都不会读到旧覆盖值。
+	for old_name in macro_renames:
+		migrated.erase(old_name)
+		migrated.erase(str(macro_renames[old_name]))
+	for old_name in macro_renames:
+		var new_name := str(macro_renames[old_name])
+		if overrides.has(old_name):
+			migrated[new_name] = overrides[old_name]
+	it['custom_macros'] = migrated
+	ItemTypes.apply_custom_preset(it, preset)
+
+func _detach_one_custom(it: Dictionary, base: String) -> void:
+	it['preset'] = base
+	it.erase('custom')
+	it.erase('custom_overrides')
+	it.erase('custom_macros')
+
+## 遍历当前关卡内存物件 + 其它关卡的 items_init_table，对命中 custom==name 的条目执行 updater
+func _update_custom_instances(name: String, updater: Callable) -> void:
+	for it in _items:
+		if str(it.get('custom', '')) == name:
+			updater.call(it)
+	for lid in _scan_level_ids():
+		var sid := str(lid)
+		if sid == _level_id:
+			continue
+		var data = _read_json_file(_level_path(sid))
+		if not (data is Dictionary):
+			continue
+		var table = data.get('items_init_table')
+		if not (table is Array):
+			continue
+		var changed := false
+		for ob in table:
+			if ob is Dictionary and str(ob.get('custom', '')) == name:
+				updater.call(ob)
+				changed = true
+		if changed:
+			_write_json_file(_level_path(sid), _normalize_numbers(data))
+
+func _show_custom_preset_menu(name: String, at: Vector2) -> void:
+	if _ctx_menu != null:
+		_ctx_menu.queue_free()
+		_ctx_menu = null
+	var p := PopupPanel.new()
+	p.wrap_controls = true
+	add_child(p)
+	p.add_theme_stylebox_override('panel', _menu_panel_style())
+	var vb := VBoxContainer.new()
+	vb.custom_minimum_size = Vector2(MENU_WIDTH, 0.0)
+	vb.add_theme_constant_override('separation', 1)
+	p.add_child(vb)
+	vb.add_child(_menu_row(p, '编辑物件预设', '', true, _open_custom_preset_editor.bind(name)))
+	vb.add_child(_make_separator())
+	vb.add_child(_menu_row(p, '追加标签…', '', true, _show_batch_tag_dialog.bind('add')))
+	vb.add_child(_menu_row(p, '移除标签…', '', true, _show_batch_tag_dialog.bind('remove')))
+	vb.add_child(_menu_row(p, '查看标签', '', true, _show_tag_view_dialog))
+	vb.add_child(_make_separator())
+	vb.add_child(_menu_row(p, '删除自定义物件', '', true, _confirm_delete_custom_preset.bind(name)))
+	_ctx_menu = p
+	p.position = Vector2i(int(at.x), int(at.y))
+	p.popup()
+
+func _confirm_delete_custom_preset(name: String) -> void:
+	_custom_delete_name = name
+	if _custom_delete_dialog == null:
+		_custom_delete_dialog = ConfirmationDialog.new()
+		_custom_delete_dialog.title = '删除自定义物件'
+		_custom_delete_dialog.theme = EditorTheme.create_theme()
+		EditorTheme.style_dialog(_custom_delete_dialog)
+		_custom_delete_dialog.get_ok_button().text = '删除'
+		_custom_delete_dialog.confirmed.connect(_commit_delete_custom_preset)
+		add_child(_custom_delete_dialog)
+	_custom_delete_dialog.dialog_text = \
+			'删除预设「%s」？\n已放置的物件会保留为普通高级/汇编物件，不再跟随预设。' % name
+	_custom_delete_dialog.popup_centered()
+
+func _commit_delete_custom_preset(force: bool = false) -> void:
+	var name := _custom_delete_name
+	if name == '' or not _custom_presets.has(name):
+		return
+	if not force:
+		var overwrite := func(): _commit_delete_custom_preset(true)
+		if not _guard_external_changes([], overwrite):
+			return
+	_custom_delete_name = ''
+	_record_undo('删除自定义物件 ' + name)
+	var base := str((_custom_presets[name] as Dictionary).get('base', 'advanced'))
+	_update_custom_instances(name, _detach_one_custom.bind(base))
+	var path := _custom_dir().path_join(name + '.json')
+	if FileAccess.file_exists(path):
+		DirAccess.remove_absolute(path)
+		_forget_disk_file(path)
+	_custom_presets.erase(name)
+	ItemTypes.set_custom_presets(_custom_presets)
+	_save_pack(false)
+	_rebuild_palette()
+	_refresh_items()
+	_open_inspector()
+	_set_transient_status('已删除自定义物件：' + name, EditorTheme.C_MUTED)
 
 func _open_resource_manager() -> void:
 	if not _has_pack:
@@ -1067,7 +1779,13 @@ func _sanitize_scene_id(requested: String, exclude: String = '') -> String:
 func _enter_scene(id: String) -> void:
 	if not _has_pack or id == _level_id:
 		return
-	_save_pack(false)
+	_save_pack(false, false, func(): _enter_scene_from_disk(id))
+
+func _enter_scene_from_disk(id: String) -> void:
+	if not _has_pack or not _level_ids.has(id):
+		_set_transient_status('场景不存在，无法进入：' + id, EditorTheme.C_DANGER)
+		return
+	_undo_last_key = ''  # 不同场景的连续输入不合并在同一撤销步骤里。
 	var data = _read_json_file(_level_path(id))
 	_apply_level(data if data is Dictionary else _new_level(), id)
 	_refresh_items()
@@ -1078,19 +1796,31 @@ func _enter_scene(id: String) -> void:
 func _add_scene(name: String) -> void:
 	if not _has_pack:
 		return
-	_save_pack(false)
 	var id := _sanitize_scene_id(name)
 	if _level_ids.has(id):
 		_set_transient_status('场景已存在：' + id, EditorTheme.C_DANGER)
 		return
-	_write_json_file(_level_path(id), _new_level())
+	_save_pack(false, false, func(): _add_scene_after_save(id))
+
+func _add_scene_after_save(id: String) -> void:
+	if FileAccess.file_exists(_level_path(id)):
+		_set_transient_status('场景文件已由外部程序创建，未覆盖：' + id, EditorTheme.C_DANGER)
+		return
+	_record_undo('新增场景 ' + id)
+	if not _write_json_file(_level_path(id), _new_level()):
+		_set_transient_status('新增场景失败，请检查目录权限', EditorTheme.C_DANGER)
+		return
 	_level_ids = _scan_level_ids()
 	_level_ids.sort()
 	_enter_scene(id)
 
-func _rename_scene(old_id: String, name: String) -> void:
+func _rename_scene(old_id: String, name: String, force: bool = false) -> void:
 	if not _has_pack or old_id == '':
 		return
+	if not force:
+		var overwrite := func(): _rename_scene(old_id, name, true)
+		if not _guard_external_changes([], overwrite):
+			return
 	var new_id := _sanitize_scene_id(name, old_id)
 	if new_id == old_id:
 		return
@@ -1099,9 +1829,12 @@ func _rename_scene(old_id: String, name: String) -> void:
 	if not FileAccess.file_exists(from) or FileAccess.file_exists(to):
 		_set_transient_status('场景改名失败：目标文件已存在', EditorTheme.C_DANGER)
 		return
+	_record_undo('场景改名 %s → %s' % [old_id, new_id])
 	if DirAccess.rename_absolute(from, to) != OK:
 		_set_transient_status('场景改名失败，请检查文件占用', EditorTheme.C_DANGER)
 		return
+	_forget_disk_file(from)
+	_remember_disk_file(to)
 	var was_current := _level_id == old_id
 	if was_current:
 		_level_id = new_id
@@ -1126,14 +1859,18 @@ func _confirm_delete_scene(id: String) -> void:
 		_scene_delete_dialog.get_cancel_button().text = '取消'
 		_scene_delete_dialog.confirmed.connect(_commit_delete_scene)
 		add_child(_scene_delete_dialog)
-	_scene_delete_dialog.dialog_text = '确定删除场景「%s」？\n对应文件会从 地图组 中移除，且无法在编辑器内撤销。' % id
+	_scene_delete_dialog.dialog_text = '确定删除场景「%s」？\n对应文件会从 地图组 中移除；之后可用 Ctrl+Z 撤销。' % id
 	_scene_delete_dialog.popup_centered(Vector2i(420, 160))
 
-func _commit_delete_scene() -> void:
+func _commit_delete_scene(force: bool = false) -> void:
 	var id := _scene_delete_id
-	_scene_delete_id = ''
 	if id == '' or not _has_pack:
 		return
+	if not force:
+		var overwrite := func(): _commit_delete_scene(true)
+		if not _guard_external_changes([], overwrite):
+			return
+	_scene_delete_id = ''
 	_refresh_level_ids()
 	if not _level_ids.has(id) or _level_ids.size() <= 1:
 		return
@@ -1144,7 +1881,9 @@ func _commit_delete_scene() -> void:
 				fallback = str(other)
 				break
 	var was_current := _level_id == id
+	_record_undo('删除场景 ' + id)
 	DirAccess.remove_absolute(_level_path(id))
+	_forget_disk_file(_level_path(id))
 	_refresh_level_ids()
 	if str(_meta.get('main', '')) == id:
 		_meta['main'] = fallback
@@ -1241,6 +1980,10 @@ func _map_console_specs(resources: Dictionary = {}) -> Array:
 	]
 
 func _apply_pack_value(key: String, value: Variant) -> void:
+	if key in ['pack:name', 'pack:version', 'pack:author', 'pack:intro', 'pack:main', 'pack:icon',
+			'level:pack_table', 'level:unpack_table', 'level:plot_table',
+			'level:effective_arrange_table', 'level:size']:
+		_record_undo('修改地图包/关卡属性 ' + key, '%s:%s' % [_level_id, key])
 	match key:
 		'pack:name', 'pack:version', 'pack:author', 'pack:intro':
 			_meta[key.substr(5)] = str(value)
@@ -1346,6 +2089,30 @@ func _on_ins_value(key: String, value: Variant) -> void:
 		if not _rename_item(_ins_item_id, str(value)):
 			_open_inspector()
 		return
+	# 自定义物件：宏参数独立于普通可写分组，修改后从预设原码重新展开。
+	if str(it.get('custom', '')) != '' and key.begins_with('custom_macro:'):
+		var macro_name := key.trim_prefix('custom_macro:')
+		_record_undo('修改自定义宏 ' + macro_name, '%s:%s:%s' % [_level_id, _ins_item_id, key])
+		ItemTypes.set_custom_macro(it, macro_name, str(value))
+		_refresh_items()
+		return
+	# 自定义物件：只允许改预设开放的分组；改过就打覆盖标记，之后不再跟随预设同步
+	if str(it.get('custom', '')) != '':
+		var g := ItemTypes.custom_group_of_key(key)
+		if g.is_empty():
+			return
+		var cp := ItemTypes.custom_preset_of(it)
+		var writable: Array = cp.get('writable', [])
+		if not writable.has(str(g['id'])):
+			return
+		_record_undo('修改物件属性 ' + key, '%s:%s:%s' % [_level_id, _ins_item_id, key])
+		ItemTypes.apply_value(it, key, value)
+		var overrides: Dictionary = it.get('custom_overrides', {})
+		overrides[str(g['id'])] = true
+		it['custom_overrides'] = overrides
+		_refresh_items()
+		return
+	_record_undo('修改物件属性 ' + key, '%s:%s:%s' % [_level_id, _ins_item_id, key])
 	ItemTypes.apply_value(it, key, value)
 	_refresh_items()
 	if key == 'command_list' and not _is_player_id(_ins_item_id) \
@@ -1374,6 +2141,7 @@ func _rename_item(id: int, requested: String) -> bool:
 		return false
 	if actual == old_name:
 		return true
+	_record_undo('物件改名 %s → %s' % [old_name, actual], '%s:rename:%s' % [_level_id, id])
 	it['name'] = actual
 	_refresh_items()
 	_refresh_selection()
@@ -1385,6 +2153,234 @@ func _set_transient_status(text: String, color: Color) -> void:
 	if _status_tool != null:
 		_status_tool.text = text
 		_status_tool.add_theme_color_override('font_color', color)
+
+func _selected_tag_item_ids() -> Array:
+	var ids: Array = []
+	for it in _all_objects():
+		var id := int(it.get('id', -1))
+		if _selection.has(id):
+			ids.append(id)
+	return ids
+
+func _tag_items(ids: Array) -> Array:
+	var out: Array = []
+	for raw_id in ids:
+		var it := _item_by_id(int(raw_id))
+		if not it.is_empty():
+			out.append(it)
+	return out
+
+func _tags_of(it: Dictionary) -> Array:
+	var out: Array = []
+	var raw = it.get('tags', [])
+	if raw is Array or raw is PackedStringArray:
+		for value in raw:
+			out.append(value)
+	return out
+
+func _show_batch_tag_dialog(mode: String) -> void:
+	_tag_item_ids = _selected_tag_item_ids()
+	if _tag_item_ids.is_empty():
+		_set_transient_status('请先选择要编辑标签的物件', EditorTheme.C_MUTED)
+		return
+	_tag_mode = mode
+	if _tag_dialog == null:
+		_tag_dialog = ConfirmationDialog.new()
+		_tag_dialog.min_size = Vector2i(440, 190)
+		_tag_dialog.theme = EditorTheme.create_theme()
+		EditorTheme.style_dialog(_tag_dialog)
+		_tag_dialog.dialog_hide_on_ok = false
+		_tag_dialog.get_cancel_button().text = '取消'
+		var root := VBoxContainer.new()
+		root.custom_minimum_size = Vector2(400, 0)
+		root.add_theme_constant_override('separation', 9)
+		_tag_dialog.add_child(root)
+		_tag_hint = CompBase.mk_label('', CompBase.ui_font(), 11, EditorTheme.C_MUTED)
+		_tag_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		root.add_child(_tag_hint)
+		_tag_edit = LineEdit.new()
+		_tag_edit.custom_minimum_size = Vector2(0, 34)
+		_tag_edit.placeholder_text = '输入一个标签名'
+		_tag_edit.clear_button_enabled = true
+		root.add_child(_tag_edit)
+		_tag_error = CompBase.mk_label('', CompBase.ui_font(), 11, EditorTheme.C_DANGER)
+		_tag_error.custom_minimum_size = Vector2(0, 18)
+		root.add_child(_tag_error)
+		_tag_edit.text_submitted.connect(func(_text): _tag_dialog.get_ok_button().pressed.emit())
+		_tag_dialog.confirmed.connect(_commit_batch_tag_dialog)
+		add_child(_tag_dialog)
+	var adding := _tag_mode == 'add'
+	_tag_dialog.title = '追加标签' if adding else '移除标签'
+	_tag_dialog.get_ok_button().text = '追加' if adding else '移除'
+	EditorTheme.style_button(_tag_dialog.get_ok_button(), 'accent')
+	_tag_hint.text = ('将为 %d 个已选物件追加同一个标签；已有该标签的物件不会重复添加。\n标签名区分大小写，可在游戏中通过 all_item 按标签获取。' \
+			if adding else '将从 %d 个已选物件中移除同一个标签；没有该标签的物件不受影响。') % _tag_item_ids.size()
+	_tag_edit.text = ''
+	_tag_error.text = ''
+	_tag_dialog.popup_centered()
+	_tag_edit.grab_focus()
+
+func _commit_batch_tag_dialog() -> void:
+	if _tag_edit == null:
+		return
+	var tag := _tag_edit.text.strip_edges()
+	if tag.is_empty():
+		_tag_error.text = '标签名不能为空'
+		_tag_edit.grab_focus()
+		return
+	var targets := _tag_items(_tag_item_ids)
+	if targets.is_empty():
+		_tag_dialog.hide()
+		_set_transient_status('当前选择已失效，请重新选择物件', EditorTheme.C_DANGER)
+		return
+	var adding := _tag_mode == 'add'
+	var changes: Array = []
+	for it in targets:
+		var tags := _tags_of(it)
+		if adding:
+			var exists := false
+			for value in tags:
+				if str(value) == tag:
+					exists = true
+					break
+			if exists:
+				continue
+			tags.append(tag)
+			changes.append({'item': it, 'tags': tags})
+		else:
+			var kept: Array = []
+			var removed := false
+			for value in tags:
+				if str(value) == tag:
+					removed = true
+				else:
+					kept.append(value)
+			if removed:
+				changes.append({'item': it, 'tags': kept})
+	if changes.is_empty():
+		_tag_dialog.hide()
+		var message := '所有已选物件都已有标签「%s」' if adding else '已选物件都没有标签「%s」'
+		_set_transient_status(message % tag, EditorTheme.C_MUTED)
+		return
+	_record_undo(('批量追加标签 ' if adding else '批量移除标签 ') + tag)
+	for change in changes:
+		var it: Dictionary = change['item']
+		it['tags'] = (change['tags'] as Array).duplicate()
+		# 自定义预设开放标签编辑时，批量修改也算实例覆盖，后续同步预设不丢值。
+		if str(it.get('custom', '')) != '':
+			var cp := ItemTypes.custom_preset_of(it)
+			var writable: Array = cp.get('writable', [])
+			if writable.has('tags'):
+				var overrides: Dictionary = it.get('custom_overrides', {})
+				overrides['tags'] = true
+				it['custom_overrides'] = overrides
+	_refresh_items()
+	_open_inspector()
+	_tag_dialog.hide()
+	var message := '已为 %d 个物件追加标签「%s」' if adding else '已从 %d 个物件移除标签「%s」'
+	_set_transient_status(message % [changes.size(), tag], EditorTheme.C_TEAL)
+
+func _show_tag_view_dialog() -> void:
+	var ids := _selected_tag_item_ids()
+	if ids.is_empty():
+		_set_transient_status('请先选择要查看标签的物件', EditorTheme.C_MUTED)
+		return
+	if _tag_view_dialog == null:
+		_tag_view_dialog = AcceptDialog.new()
+		_tag_view_dialog.title = '查看标签'
+		_tag_view_dialog.min_size = Vector2i(480, 400)
+		_tag_view_dialog.theme = EditorTheme.create_theme()
+		EditorTheme.style_dialog(_tag_view_dialog)
+		_tag_view_dialog.get_ok_button().text = '关闭'
+		var root := VBoxContainer.new()
+		root.custom_minimum_size = Vector2(440, 300)
+		root.add_theme_constant_override('separation', 9)
+		_tag_view_dialog.add_child(root)
+		_tag_view_summary = CompBase.mk_label('', CompBase.ui_font(), 12, EditorTheme.C_TEAL)
+		root.add_child(_tag_view_summary)
+		_tag_view_list = ItemList.new()
+		_tag_view_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_tag_view_list.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		_tag_view_list.allow_reselect = true
+		_tag_view_list.tooltip_text = '双击或按 Ctrl+C 复制选中标签'
+		root.add_child(_tag_view_list)
+		var buttons := HBoxContainer.new()
+		buttons.add_theme_constant_override('separation', 8)
+		root.add_child(buttons)
+		_tag_copy_button = Button.new()
+		_tag_copy_button.text = '复制标签名'
+		_tag_copy_button.focus_mode = Control.FOCUS_NONE
+		EditorTheme.style_button(_tag_copy_button, 'accent')
+		_tag_copy_button.pressed.connect(_copy_selected_tag)
+		buttons.add_child(_tag_copy_button)
+		_tag_copy_all_button = Button.new()
+		_tag_copy_all_button.text = '复制全部'
+		_tag_copy_all_button.focus_mode = Control.FOCUS_NONE
+		EditorTheme.style_button(_tag_copy_all_button, 'ghost')
+		_tag_copy_all_button.pressed.connect(_copy_all_tags)
+		buttons.add_child(_tag_copy_all_button)
+		_tag_view_status = CompBase.mk_label('', CompBase.ui_font(), 11, EditorTheme.C_MUTED)
+		_tag_view_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		_tag_view_status.custom_minimum_size = Vector2(0, 22)
+		root.add_child(_tag_view_status)
+		_tag_view_list.item_selected.connect(func(_index): _tag_copy_button.disabled = false)
+		_tag_view_list.item_activated.connect(func(_index): _copy_selected_tag())
+		_tag_view_list.gui_input.connect(_on_tag_view_list_input)
+		add_child(_tag_view_dialog)
+	var tags: Array = []
+	var seen: Dictionary = {}
+	for it in _tag_items(ids):
+		for value in _tags_of(it):
+			var tag := str(value)
+			if tag.is_empty() or seen.has(tag):
+				continue
+			seen[tag] = true
+			tags.append(tag)
+	tags.sort()
+	_tag_view_list.clear()
+	for tag in tags:
+		var index := _tag_view_list.add_item(tag)
+		_tag_view_list.set_item_metadata(index, tag)
+	_tag_view_summary.text = '已选 %d 个物件 · 标签合集共 %d 个（已去重）' % [ids.size(), tags.size()]
+	_tag_view_status.text = '这些物件还没有标签。' if tags.is_empty() else '双击标签或按 Ctrl+C 复制；「复制全部」每行一个标签。'
+	_tag_view_status.add_theme_color_override('font_color', EditorTheme.C_MUTED)
+	_tag_copy_button.disabled = tags.is_empty()
+	_tag_copy_all_button.disabled = tags.is_empty()
+	_tag_view_dialog.popup_centered()
+	if not tags.is_empty():
+		_tag_view_list.select(0)
+		_tag_view_list.grab_focus()
+
+func _copy_selected_tag() -> void:
+	if _tag_view_list == null:
+		return
+	var selected := _tag_view_list.get_selected_items()
+	if selected.is_empty():
+		return
+	var tag := str(_tag_view_list.get_item_metadata(selected[0]))
+	DisplayServer.clipboard_set(tag)
+	_tag_view_status.text = '已复制标签「%s」' % tag
+	_tag_view_status.add_theme_color_override('font_color', EditorTheme.C_TEAL)
+
+func _copy_all_tags() -> void:
+	if _tag_view_list == null or _tag_view_list.item_count == 0:
+		return
+	var tags := PackedStringArray()
+	for index in _tag_view_list.item_count:
+		tags.append(str(_tag_view_list.get_item_metadata(index)))
+	DisplayServer.clipboard_set('\n'.join(tags))
+	_tag_view_status.text = '已复制 %d 个标签（每行一个）' % tags.size()
+	_tag_view_status.add_theme_color_override('font_color', EditorTheme.C_TEAL)
+
+func _on_tag_view_list_input(event: InputEvent) -> void:
+	if not (event is InputEventKey):
+		return
+	var key := event as InputEventKey
+	if not key.pressed or key.echo or key.keycode != KEY_C \
+			or not (key.ctrl_pressed or key.meta_pressed):
+		return
+	_copy_selected_tag()
+	_tag_view_list.accept_event()
 
 func _show_rename_dialog(id: int) -> void:
 	if _is_player_id(id):
@@ -1423,7 +2419,7 @@ func _commit_rename_dialog() -> void:
 		_rename_item(_rename_id, _rename_edit.text)
 	_rename_id = -1
 
-func _on_ins_action(action: String, _source: CompBase) -> void:
+func _on_ins_action(action: String, source: CompBase) -> void:
 	if action.begins_with('scene_enter:'):
 		_enter_scene(action.substr(12))
 		return
@@ -1449,16 +2445,43 @@ func _on_ins_action(action: String, _source: CompBase) -> void:
 		'convert_advanced_item', 'convert_program_item':
 			var it := _item_by_id(_ins_item_id)
 			if not it.is_empty():
+				_record_undo('转换物件编辑模式')
 				it['preset'] = 'program' if action == 'convert_program_item' else 'advanced'
 				_open_inspector()
 		'migrate_global_variable':
 			var it := _item_by_id(_ins_item_id)
+			if not it.is_empty():
+				_record_undo('迁移全局变量')
 			if not it.is_empty() and ItemTypes.migrate_global_variable(it, _items):
 				_refresh_items()
 				_open_inspector()
 				_set_transient_status('已迁移为全局变量，内部名：' + ItemTypes.binding_name(it), EditorTheme.C_TEAL)
 			else:
 				_set_transient_status('旧变量源码无法安全迁移，原代码未修改', EditorTheme.C_DANGER)
+		'revert_custom_group':
+			var it := _item_by_id(_ins_item_id)
+			if it.is_empty() or str(it.get('custom', '')) == '':
+				return
+			var gid := str(source.spec.get('group', ''))
+			if gid == '':
+				return
+			_record_undo('还原自定义属性 ' + gid)
+			ItemTypes.revert_custom_group(it, gid)
+			_refresh_items()
+			_open_inspector()
+			_set_transient_status('已还原预设值：' + gid, EditorTheme.C_TEAL)
+		'revert_custom_macro':
+			var it := _item_by_id(_ins_item_id)
+			if it.is_empty() or str(it.get('custom', '')) == '':
+				return
+			var macro_name := str(source.spec.get('group', ''))
+			if macro_name.is_empty():
+				return
+			_record_undo('还原自定义宏 ' + macro_name)
+			ItemTypes.revert_custom_macro(it, macro_name)
+			_refresh_items()
+			_open_inspector()
+			_set_transient_status('已还原默认宏值：' + macro_name, EditorTheme.C_TEAL)
 		_:
 			pass
 
@@ -1547,11 +2570,22 @@ func _show_context_menu(at: Vector2) -> void:
 			can_delete = true
 			break
 	vb.add_child(_menu_row(p, '改名', 'F2', can_rename, _show_rename_dialog.bind(single_id)))
+	if single_id >= 0:
+		var sel := _item_by_id(single_id)
+		var cname := str(sel.get('custom', ''))
+		if cname != '':
+			vb.add_child(_menu_row(p, '编辑物件预设', '', true,
+					_open_custom_preset_editor.bind(cname)))
 	vb.add_child(_make_separator())
 	vb.add_child(_menu_row(p, '剪切', 'Ctrl+X', can_delete, _do_action.bind('cut')))
 	vb.add_child(_menu_row(p, '复制', 'Ctrl+C', can_delete, _do_action.bind('copy')))
 	vb.add_child(_menu_row(p, '粘贴', 'Ctrl+V', not _clipboard.is_empty(), _do_action.bind('paste')))
 	vb.add_child(_menu_row(p, '复制坐标点', '', true, _do_action.bind('copy_point')))
+	vb.add_child(_make_separator())
+	var can_tag := not _selection.is_empty()
+	vb.add_child(_menu_row(p, '追加标签…', '', can_tag, _show_batch_tag_dialog.bind('add')))
+	vb.add_child(_menu_row(p, '移除标签…', '', can_tag, _show_batch_tag_dialog.bind('remove')))
+	vb.add_child(_menu_row(p, '查看标签', '', can_tag, _show_tag_view_dialog))
 	vb.add_child(_make_separator())
 	vb.add_child(_menu_row(p, '删除', 'Delete', can_delete, _do_action.bind('delete')))
 	_ctx_menu = p
@@ -1729,12 +2763,16 @@ func _ready() -> void:
 	get_window().content_scale_aspect = Window.CONTENT_SCALE_ASPECT_EXPAND
 	call_deferred('_fit_bottom_spacer_to_taskbar')
 	_setup_workspace_style()
+	_selection_translator = SelectionTranslator.new()
+	add_child(_selection_translator)
+	_selection_translator.status_changed.connect(_set_transient_status)
 	_ui_font = EditorTheme.ui_font()
 	_setup_object_list()
+	# 先读包：物件栏要按地图包里的自定义物件预设建按钮
+	_load_pack()
 	_setup_placement()
 	_setup_canvas_controls()
 	_setup_inspector()
-	_load_pack()
 	_refresh_items()
 	_refresh_selection()
 	_open_inspector()
@@ -1933,6 +2971,55 @@ func _active_title_style(i: int) -> StyleBox:
 
 # ---------- 快捷键 ----------
 
+func _uses_local_text_history(node: Node) -> bool:
+	if not (node is TextEdit):
+		return false
+	var current := node
+	while current != null:
+		if bool(current.get_meta('editor_local_text_history', false)):
+			return true
+		current = current.get_parent()
+	return false
+
+## 输入框选区翻译要在 gui 默认处理前拦截；CodeEdit / LineEdit / 弹窗输入框共用。
+func _input(event: InputEvent) -> void:
+	if not (event is InputEventKey):
+		return
+	var ek := event as InputEventKey
+	if not ek.pressed or ek.echo:
+		return
+	# 展开 / 全屏文本编辑保留自身撤销；普通检查器字段仍走全地图包时间线。
+	if ek.ctrl_pressed and not ek.alt_pressed and not ek.meta_pressed:
+		if ek.keycode in [KEY_Z, KEY_Y] \
+				and _uses_local_text_history(get_viewport().gui_get_focus_owner()):
+			return
+		if ek.keycode == KEY_Z:
+			get_viewport().set_input_as_handled()
+			if ek.shift_pressed:
+				_do_redo()
+			else:
+				_do_undo()
+			return
+		if ek.keycode == KEY_Y:
+			get_viewport().set_input_as_handled()
+			_do_redo()
+			return
+	if _selection_translator == null or not ek.alt_pressed or ek.ctrl_pressed or ek.meta_pressed:
+		return
+	var target := ''
+	match ek.keycode:
+		KEY_T:
+			target = 'zh-TW'
+		KEY_S:
+			target = 'zh-CN'
+		KEY_E:
+			target = 'en'
+	if target.is_empty():
+		return
+	var focus := get_viewport().gui_get_focus_owner()
+	if _selection_translator.request_translation(focus, target):
+		get_viewport().set_input_as_handled()
+
 func _unhandled_key_input(event: InputEvent) -> void:
 	if not (event is InputEventKey):
 		return
@@ -2019,8 +3106,14 @@ func _do_action(act: String) -> void:
 			_cut_selection()
 		'delete':
 			_delete_selection()
+		'undo':
+			_do_undo()
+		'redo':
+			_do_redo()
 		'save', 'save_all':
 			_save_pack(true)
+		'pack_settings':
+			_open_pack_settings()
 		_:
 			# 其余动作等检查器 / 数据层接好后在上面补分支；先只发信号，不假装实现
 			action_requested.emit(act)
@@ -2043,13 +3136,15 @@ func _launch(want_debug: bool, main_map: String = '') -> void:
 	var pack := str(l.get('editor_pack_path'))
 	if pack == '':
 		return
-	_save_pack(false)
-	var old: bool = bool(l.get('debug'))
-	l.set('debug', want_debug)
-	var err := str(l.call('launch', pack, main_map))
-	l.set('debug', old)
-	if err != '':
-		push_warning('editor_shell: 启动内核失败 - ' + err)
+	var start_game := func():
+		var old: bool = bool(l.get('debug'))
+		l.set('debug', want_debug)
+		var err := str(l.call('launch', pack, main_map))
+		l.set('debug', old)
+		if err != '':
+			push_warning('editor_shell: 启动内核失败 - ' + err)
+	# 保存成功后才启动；遇到外部修改时由冲突对话框决定后续，取消则不会启动。
+	_save_pack(false, false, start_game)
 
 ## 以当前正在编辑的关卡直进内核：把 _level_id 作为 main_map 写进握手文件，
 ## 内核 MapLoader 的 main_map 优先级最高，跳过存档/元数据.main，直接进这张图。

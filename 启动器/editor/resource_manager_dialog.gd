@@ -6,17 +6,18 @@ extends AcceptDialog
 signal resources_changed
 
 const Resources = preload('res://editor/external_resources.gd')
-const KIND_TABS: Array = ['se', 'bgm', 'animations']
-const TAB_TITLES: Dictionary = {'se': '音效 · SE', 'bgm': '音乐 · BGM', 'animations': '动画 / 图片'}
-const BADGE_TEXT: Dictionary = {'se': 'SE', 'bgm': 'BGM', 'animations': 'IMG'}
+const KIND_TABS: Array = ['se', 'bgm', 'animations', 'shaders']
+const TAB_TITLES: Dictionary = {'se': '音效 · SE', 'bgm': '音乐 · BGM', 'animations': '动画 / 图片', 'shaders': '着色器 · Shader'}
+const BADGE_TEXT: Dictionary = {'se': 'SE', 'bgm': 'BGM', 'animations': 'IMG', 'shaders': 'SHD'}
 const BADGE_COLOR: Dictionary = {
 	'se': Color('35c8c6'),
 	'bgm': Color('f2d15c'),
 	'animations': Color('8ad2a0'),
+	'shaders': Color('c084fc'),
 }
 
 var _pack_path := ''
-var _entries: Dictionary = {'se': [], 'bgm': [], 'animations': []}
+var _entries: Dictionary = {'se': [], 'bgm': [], 'animations': [], 'shaders': []}
 var _lists: Dictionary = {}
 var _empties: Dictionary = {}
 var _counts: Dictionary = {}
@@ -134,8 +135,8 @@ func _build_page(kind: String) -> void:
 	var bar := HBoxContainer.new()
 	bar.add_theme_constant_override('separation', 6)
 	page.add_child(bar)
-	var import_button := _mini_button('导入图片…' if kind == 'animations' else '导入音频…', 'accent')
-	import_button.pressed.connect(_show_file_import.bind(kind))
+	var import_text := '导入着色器…' if kind == 'shaders' else ('导入图片…' if kind == 'animations' else '导入音频…')
+	var import_button := _mini_button(import_text, 'accent')
 	bar.add_child(import_button)
 	if kind == 'animations':
 		var frames_button := _mini_button('导入序列帧文件夹…', 'default')
@@ -267,6 +268,7 @@ func _empty_text(kind: String) -> String:
 		'se': return '还没有音效。点「导入音频…」或把 wav / ogg / mp3 拖进窗口。'
 		'bgm': return '还没有外置音乐。点「导入音频…」或把文件拖进窗口。'
 		'animations': return '还没有图片。可导入单张图片，或整目录导入序列帧。'
+		'shaders': return '还没有着色器。点「导入着色器…」或把 .gdshader 文件拖进窗口。'
 	return '暂无资源。'
 
 func _make_row(kind: String, entry: Dictionary) -> Control:
@@ -330,6 +332,11 @@ func _make_row(kind: String, entry: Dictionary) -> Control:
 		var preview := _mini_button('预览', 'ghost')
 		preview.pressed.connect(_preview_image.bind(kind, entry))
 		row.add_child(preview)
+	elif kind == 'shaders':
+		var view := _mini_button('查看', 'ghost')
+		view.tooltip_text = '用系统默认程序打开着色器源码'
+		view.pressed.connect(_open_source.bind(entry))
+		row.add_child(view)
 	else:
 		var play := _mini_button('试听', 'ghost')
 		play.toggle_mode = false
@@ -342,6 +349,14 @@ func _make_row(kind: String, entry: Dictionary) -> Control:
 	row.add_child(del)
 	return card
 
+
+## 用系统默认程序打开着色器源码（Windows 记事本 / macOS 文本编辑 / 编辑器）
+func _open_source(entry: Dictionary) -> void:
+	var abs := str(entry.get('absolute_path', ''))
+	if abs != '':
+		OS.shell_open(abs)
+
+
 func _row_style(hovered: bool) -> StyleBoxFlat:
 	var bg := Color('22323c') if hovered else EditorTheme.C_PANEL_RAISED
 	var border := EditorTheme.C_TEAL_HOVER if hovered else EditorTheme.C_BORDER_SOFT
@@ -353,6 +368,8 @@ func _badge_bg(kind: String) -> Color:
 
 func _display_name(kind: String, entry: Dictionary) -> String:
 	var name := str(entry.get('name', ''))
+	if kind == 'shaders':
+		return name + '.gdshader' if not name.ends_with('.gdshader') else name
 	if kind != 'animations':
 		return name
 	if str(entry.get('kind', '')) == 'sequence':
@@ -535,10 +552,16 @@ func _list_frames(dir_path: String) -> Array[String]:
 func _show_file_import(kind: String) -> void:
 	_dialog_kind = kind
 	_file_dialog.file_mode = FileDialog.FILE_MODE_OPEN_FILES
-	_file_dialog.title = '选择要导入的图片' if kind == 'animations' else '选择要导入的音频'
-	_file_dialog.filters = PackedStringArray([
-		'*.png,*.jpg,*.jpeg,*.webp ; 图片文件' if kind == 'animations' else '*.wav,*.ogg,*.mp3 ; 音频文件'
-	])
+	match kind:
+		'animations':
+			_file_dialog.title = '选择要导入的图片'
+			_file_dialog.filters = PackedStringArray(['*.png,*.jpg,*.jpeg,*.webp ; 图片文件'])
+		'shaders':
+			_file_dialog.title = '选择要导入的着色器'
+			_file_dialog.filters = PackedStringArray(['*.gdshader ; 着色器文件'])
+		_:
+			_file_dialog.title = '选择要导入的音频'
+			_file_dialog.filters = PackedStringArray(['*.wav,*.ogg,*.mp3 ; 音频文件'])
 	_file_dialog.popup_centered_ratio(0.8)
 
 func _show_folder_import() -> void:
@@ -561,12 +584,15 @@ func _on_files_dropped(files: PackedStringArray) -> void:
 		return
 	var audio: Array[String] = []
 	var images: Array[String] = []
+	var shaders: Array[String] = []
 	var dirs: Array[String] = []
 	for path in files:
 		if DirAccess.dir_exists_absolute(path):
 			dirs.append(path)
 		elif path.get_extension().to_lower() in Resources.AUDIO_EXTENSIONS:
 			audio.append(path)
+		elif path.get_extension().to_lower() in Resources.SHADER_EXTENSIONS:
+			shaders.append(path)
 		elif path.get_extension().to_lower() in Resources.IMAGE_EXTENSIONS:
 			images.append(path)
 	var messages: Array[String] = []
@@ -574,6 +600,9 @@ func _on_files_dropped(files: PackedStringArray) -> void:
 		var kind := 'bgm' if _current_kind() == 'bgm' else 'se'
 		var result := Resources.import_files(_pack_path, kind, PackedStringArray(audio))
 		messages.append(_summarize(result, '音频'))
+	if not shaders.is_empty():
+		var result := Resources.import_files(_pack_path, 'shaders', PackedStringArray(shaders))
+		messages.append(_summarize(result, '着色器'))
 	if not images.is_empty():
 		var result := Resources.import_files(_pack_path, 'animations', PackedStringArray(images))
 		messages.append(_summarize(result, '图片'))

@@ -44,6 +44,269 @@ static func item_defaults() -> Dictionary:
 		'footsteps': false,
 	}
 
+# ---------------- 自定义物件（地图包/编辑器文件/自定义物件/<预设名>.json） ----------------
+## 自定义物件 = 一份"预设"，放出来的实例仍是普通高级/汇编物件（多一个编辑器才认识的
+## custom 字段指向预设名）。预设里的属性默认全部只读；只有在这里勾选为「可写」的
+## 分组，实例才能单独改，并且改过之后不再跟随预设同步（可还原回预设值）。
+##
+## 一组可以覆盖多个内核字段：字面外观 = text + text_color + animation —— 检查器里
+## 这三个值由同一个 text_appearance 组件编辑，拆开会出现"改了字却顺手改了颜色"的
+## 半覆盖状态，所以按组件分组。
+const CUSTOM_WRITABLE_GROUPS: Array = [
+	{'id': 'text', 'label': '字面外观（字面 / 颜色 / 动画）', 'fields': ['text', 'text_color', 'animation'],
+	 'spec': {'type': 'text_appearance', 'label': '字面', 'min_height': 82}},
+	{'id': 'opacity', 'label': '字面不透明度', 'fields': ['opacity'],
+	 'spec': {'type': 'slider', 'key': 'opacity', 'label': '字面不透明度', 'tooltip': '内核字段：opacity'}},
+	{'id': 'backrect_opacity', 'label': '背景块不透明度', 'fields': ['backrect_opacity'],
+	 'spec': {'type': 'slider', 'key': 'backrect_opacity', 'label': '背景块不透明度', 'tooltip': '内核字段：backrect_opacity'}},
+	{'id': 'tilt_effect', 'label': '倾斜效果', 'fields': ['tilt_effect'],
+	 'spec': {'type': 'switch_group', 'key': 'tilt_effect', 'group': [false], 'labels': ['倾斜效果']}},
+	{'id': 'show_direction_marker', 'label': '显示方向标记', 'fields': ['show_direction_marker'],
+	 'spec': {'type': 'switch_group', 'key': 'show_direction_marker', 'group': [false], 'labels': ['显示方向标记']}},
+	{'id': 'footsteps', 'label': '脚步声', 'fields': ['footsteps'],
+	 'spec': {'type': 'switch_group', 'key': 'footsteps', 'group': [false], 'labels': ['脚步声']}},
+	{'id': 'layer', 'label': '图层', 'fields': ['layer'],
+	 'spec': {'type': 'mode_input', 'key': 'layer', 'option': ['back', 'mid', 'front'], 'labels': ['背景', '主景', '前景'], 'selected': 1, 'label': '图层'}},
+	{'id': 'level', 'label': '层级', 'fields': ['level'],
+	 'spec': {'type': 'short_text', 'key': 'level', 'label': '层级', 'numeric': true}},
+	{'id': 'can_push', 'label': '可被推动', 'fields': ['can_push'],
+	 'spec': {'type': 'switch_group', 'key': 'can_push', 'group': [false], 'labels': ['可被推动']}},
+	{'id': 'can_delete', 'label': '可被删除', 'fields': ['can_delete'],
+	 'spec': {'type': 'switch_group', 'key': 'can_delete', 'group': [false], 'labels': ['可被删除']}},
+	{'id': 'can_split', 'label': '可被拆分', 'fields': ['can_split'],
+	 'spec': {'type': 'switch_group', 'key': 'can_split', 'group': [false], 'labels': ['可被拆分']}},
+	{'id': 'allow_push_ability', 'label': '赋予推动能力', 'fields': ['allow_push_ability'],
+	 'spec': {'type': 'switch_group', 'key': 'allow_push_ability', 'group': [false], 'labels': ['赋予推动能力']}},
+	{'id': 'allow_delete_ability', 'label': '赋予删除能力', 'fields': ['allow_delete_ability'],
+	 'spec': {'type': 'switch_group', 'key': 'allow_delete_ability', 'group': [false], 'labels': ['赋予删除能力']}},
+	{'id': 'allow_split_ability', 'label': '赋予拆分能力', 'fields': ['allow_split_ability'],
+	 'spec': {'type': 'switch_group', 'key': 'allow_split_ability', 'group': [false], 'labels': ['赋予拆分能力']}},
+	{'id': 'tags', 'label': '标签', 'fields': ['tags'],
+	 'spec': {'type': 'short_text', 'key': 'tags', 'label': '标签', 'placeholder_text': 'tag1, tag2'}},
+	{'id': 'fusion_table', 'label': '组合表', 'fields': ['fusion_table'],
+	 'spec': {'type': 'text_input', 'key': 'fusion_table', 'label': '组合表', 'min_height': 92}},
+]
+
+## 预设注册表（预设名 → {base, writable, macros, item}）。编辑器加载地图包时灌入。
+static var CUSTOM_PRESETS: Dictionary = {}
+
+## 用当前地图包的自定义预设重建 PRESETS / TOOL_STYLES 里的 dynamic 条目。
+## 标准预设原样保留；自定义条目的 key 是 "custom:<预设名>"。
+static func set_custom_presets(presets: Dictionary) -> void:
+	for key in PRESETS.keys():
+		if str(key).begins_with('custom:'):
+			PRESETS.erase(key)
+			TOOL_STYLES.erase(key)
+	CUSTOM_PRESETS = presets
+	for raw_name in presets:
+		var name := str(raw_name)
+		var cp: Dictionary = presets[raw_name]
+		var item: Dictionary = cp.get('item', {})
+		var glyph := palette_glyph(str(item.get('text', '物')))
+		var col := Color.WHITE
+		var html := str(item.get('text_color', '#FFFFFFFF'))
+		if Color.html_is_valid(html):
+			col = Color.html(html)
+		PRESETS['custom:' + name] = {
+			'label': name,
+			'char': glyph,
+			'color': col,
+			'item': item,
+			'fields': _basic_fields(),
+			'advanced': true,
+			'custom': name,
+		}
+		TOOL_STYLES['custom:' + name] = {'text': glyph, 'color': col}
+
+## 物件栏显示用字面：实际换行、&、字面 \n 与 /n 全部去掉，保留前两个字。
+## 物件栏是单行按钮，长字面/换行会把按钮撑坏。
+static func palette_glyph(text: String) -> String:
+	var s := text.replace('\r', '').replace('\n', '')
+	s = s.replace('\\n', '').replace('/n', '')
+	s = s.replace('&', '')
+	s = s.strip_edges()
+	if s.is_empty():
+		return '物'
+	return s.substr(0, 2)
+
+static func custom_preset_of(it: Dictionary) -> Dictionary:
+	return CUSTOM_PRESETS.get(str(it.get('custom', '')), {})
+
+static func custom_group_of_key(key: String) -> Dictionary:
+	for g in CUSTOM_WRITABLE_GROUPS:
+		if (g['fields'] as Array).has(key):
+			return g
+	return {}
+
+static func _custom_group_by_id(gid: String) -> Dictionary:
+	for g in CUSTOM_WRITABLE_GROUPS:
+		if str(g['id']) == gid:
+			return g
+	return {}
+
+## 预设编辑器的字段表：高级/汇编全字段，去掉名称与坐标（预设只管默认属性与内容）
+static func preset_editor_specs(item: Dictionary, base: String, resources: Dictionary = {}, macros: Array = []) -> Array:
+	var out: Array = []
+	for s in _full_fields(base == 'program'):
+		var t := str(s.get('type', ''))
+		var k := str(s.get('key', ''))
+		if k in ['name', 'pos'] or t in ['item_name_field', 'item_name_input', 'pos_input', 'button', 'convert_advanced_item']:
+			continue
+		out.append(s)
+	return _fill(out, item, {'items': [], 'bindings': [], 'resources': resources,
+			'current_item_id': -1, 'custom_macros': macros})
+
+## 自定义实例的检查器：名称（永远可改）+ 预设开放的可写分组 + 删除
+static func custom_specs(it: Dictionary, resources: Dictionary = {}) -> Array:
+	var cname := str(it.get('custom', ''))
+	var cp: Dictionary = CUSTOM_PRESETS.get(cname, {})
+	var base := str(cp.get('base', it.get('preset', 'advanced')))
+	var writable: Array = cp.get('writable', [])
+	var specs: Array = [
+		{'type': 'label', 'text': '自定义物件 · ' + cname, 'header': true,
+		 'subtext': '基础：' + ('汇编物件' if base == 'program' else '高级物件') + ' · 修改预设会同步所有此类物件'},
+	]
+	specs.append_array(_fill(_name_fields(), it))
+	var macros: Array = cp.get('macros', [])
+	if not macros.is_empty():
+		specs.append({'type': 'label', 'text': '常量宏参数', 'section': true})
+		var values := custom_macro_values(it, cp)
+		for macro in macros:
+			var macro_name := str(macro.get('name', ''))
+			if macro_name.is_empty():
+				continue
+			specs.append({'type': 'short_text', 'key': 'custom_macro:' + macro_name,
+				'label': macro_name, 'text': str(values.get(macro_name, '')),
+				'tooltip': '直接替换源码中的 ${' + macro_name + '} · 默认值：' + str(macro.get('value', ''))})
+			specs.append({'type': 'button', 'text': '还原默认宏值 · ' + macro_name,
+				'call_func_name': 'revert_custom_macro', 'group': macro_name, 'kind': 'ghost'})
+	specs.append({'type': 'label', 'text': '可改属性', 'section': true})
+	var any := false
+	for g in CUSTOM_WRITABLE_GROUPS:
+		var gid := str(g['id'])
+		if not writable.has(gid):
+			continue
+		any = true
+		specs.append_array(_fill([g['spec']], it))
+		# 还原按钮常驻：改值时不重建面板（拖滑块/打字会断），按钮留着随时可点
+		specs.append({
+			'type': 'button',
+			'text': '还原预设值 · ' + str(g['label']),
+			'call_func_name': 'revert_custom_group',
+			'group': gid,
+			'kind': 'ghost',
+		})
+	if not any:
+		specs.append({'type': 'label', 'text': '这个预设没有开放任何可写属性，全部跟随预设。', 'size': 10})
+	specs.append({'type': 'label', 'text': '物件操作', 'section': true})
+	specs.append({'type': 'button', 'text': '删除物件', 'call_func_name': 'delete_item', 'kind': 'danger'})
+	return specs
+
+## 预设 → 实例同步：可写且已被实例覆盖的分组跳过，其余字段全部盖成预设值。
+## 位置/名称/内部编辑器字段永远保留实例自己的。
+static func apply_custom_preset(it: Dictionary, preset: Dictionary) -> void:
+	var src: Dictionary = preset.get('item', {})
+	var writable: Array = preset.get('writable', [])
+	var overrides: Dictionary = it.get('custom_overrides', {})
+	var grouped: Dictionary = {}
+	for g in CUSTOM_WRITABLE_GROUPS:
+		var gid := str(g['id'])
+		var fields: Array = g['fields']
+		for k in fields:
+			grouped[k] = true
+		if bool(overrides.get(gid, false)) and writable.has(gid):
+			continue
+		for k in fields:
+			if src.has(k):
+				it[k] = _copy_value(src[k])
+	# 不归任何分组的字段（命令、组合表之外的其它内核字段）一律跟随预设
+	for k in src:
+		if k in ['name', 'pos', 'id', 'preset', 'custom', 'custom_overrides', 'custom_macros'] or grouped.has(k):
+			continue
+		it[k] = _copy_value(src[k])
+	# 预设不再开放的覆盖标记清掉（值已经被上面的同步盖回）
+	for gid in overrides.keys():
+		var g := _custom_group_by_id(str(gid))
+		if g.is_empty() or not writable.has(str(gid)):
+			overrides.erase(gid)
+	it['custom_overrides'] = overrides
+	it['preset'] = str(preset.get('base', it.get('preset', 'advanced')))
+	materialize_custom_macros(it, preset)
+
+## 宏默认值 + 实例覆盖值。只有预设仍声明的宏会被采用，删除的宏不会残留覆盖。
+static func custom_macro_values(it: Dictionary, preset: Dictionary) -> Dictionary:
+	var values: Dictionary = {}
+	for macro in preset.get('macros', []):
+		var name := str(macro.get('name', ''))
+		if not name.is_empty():
+			values[name] = str(macro.get('value', ''))
+	var overrides: Dictionary = it.get('custom_macros', {})
+	for name in values.keys():
+		if overrides.has(name):
+			values[name] = str(overrides[name])
+	return values
+
+## 在预设原始源码上进行一次性 ${宏名} 替换；插入内容里的 ${...} 不会递归展开。
+static func materialize_custom_macros(it: Dictionary, preset: Dictionary) -> void:
+	var source := str((preset.get('item', {}) as Dictionary).get('command_list', it.get('command_list', '')))
+	var values := custom_macro_values(it, preset)
+	var regex := RegEx.new()
+	regex.compile('\\$\\{([^{}]*)\\}')
+	var output := ''
+	var cursor := 0
+	for found in regex.search_all(source):
+		output += source.substr(cursor, found.get_start() - cursor)
+		var name := found.get_string(1)
+		output += str(values.get(name, found.get_string()))
+		cursor = found.get_end()
+	output += source.substr(cursor)
+	it['command_list'] = output
+	var overrides: Dictionary = (it.get('custom_macros', {}) as Dictionary).duplicate(true)
+	for name in overrides.keys():
+		if not values.has(name):
+			overrides.erase(name)
+	it['custom_macros'] = overrides
+
+static func set_custom_macro(it: Dictionary, name: String, value: String) -> void:
+	var preset := custom_preset_of(it)
+	var default_value := ''
+	for macro in preset.get('macros', []):
+		if str(macro.get('name', '')) == name:
+			default_value = str(macro.get('value', ''))
+			break
+	var overrides: Dictionary = it.get('custom_macros', {})
+	if value == default_value:
+		overrides.erase(name)
+	else:
+		overrides[name] = value
+	it['custom_macros'] = overrides
+	materialize_custom_macros(it, preset)
+
+static func revert_custom_macro(it: Dictionary, name: String) -> void:
+	var overrides: Dictionary = it.get('custom_macros', {})
+	overrides.erase(name)
+	it['custom_macros'] = overrides
+	materialize_custom_macros(it, custom_preset_of(it))
+
+## 实例把某个分组还原成预设值并去掉覆盖标记
+static func revert_custom_group(it: Dictionary, gid: String) -> void:
+	var g := _custom_group_by_id(gid)
+	var cp := custom_preset_of(it)
+	var src: Dictionary = cp.get('item', {})
+	for k in (g.get('fields', []) as Array):
+		if src.has(k):
+			it[k] = _copy_value(src[k])
+	var overrides: Dictionary = it.get('custom_overrides', {})
+	overrides.erase(gid)
+	it['custom_overrides'] = overrides
+
+static func _copy_value(v: Variant) -> Variant:
+	if v is Array:
+		return (v as Array).duplicate(true)
+	if v is Dictionary:
+		return (v as Dictionary).duplicate(true)
+	return v
+
 ## 玩家 = 内核 player_init_data，名称固定 player，编辑器里不可删除。
 ## 注意与普通物件缺省值的差别来自内核本身：init_player 的
 ## animation / show_direction_marker / footsteps 缺省都是 true
@@ -207,6 +470,22 @@ static func _name_taken(candidate: String, items: Array, exclude_id: int) -> boo
 
 ## 落格：产内核合法条目；同名时追加全角编号。
 static func place_item(preset_id: String, x: int, y: int, items: Array = []) -> Dictionary:
+	# 自定义物件：实例是普通高级/汇编物件 + custom 指向预设 + 独立覆盖表
+	if preset_id.begins_with('custom:'):
+		var cname := preset_id.substr(7)
+		var cp: Dictionary = CUSTOM_PRESETS.get(cname, {})
+		if cp.is_empty():
+			return {}
+		var cit: Dictionary = (cp.get('item', {}) as Dictionary).duplicate(true)
+		cit['pos'] = [x, y]
+		cit['name'] = unique_name(cname, items)
+		cit['preset'] = str(cp.get('base', 'advanced'))
+		cit['custom'] = cname
+		cit['custom_overrides'] = {}
+		cit['custom_macros'] = {}
+		materialize_custom_macros(cit, cp)
+		ensure_unique_binding(cit, items)
+		return cit
 	var p: Dictionary = PRESETS.get(preset_id, {})
 	if p.is_empty():
 		return {}
@@ -222,6 +501,10 @@ static func _name_fields() -> Array:
 
 ## 普通 = 专用行为卡；高级 = 共享多触发积木；汇编 = 完整内核源码。
 static func specs_for(it: Dictionary, items: Array = [], resources: Dictionary = {}) -> Array:
+	# 自定义物件优先：它同时带 preset=advanced/program，但检查器只暴露预设开放的可写项
+	var cname := str(it.get('custom', ''))
+	if cname != '' and CUSTOM_PRESETS.has(cname):
+		return custom_specs(it, resources)
 	var context := {'items': items, 'bindings': variable_bindings(items), 'resources': resources, 'current_item_id': int(it.get('id', -1))}
 	var pid := str(it.get('preset', ''))
 	var p: Dictionary = PRESETS.get(pid, {})

@@ -17,6 +17,7 @@ const MODE_LABELS: Dictionary = {
 	'item': '物件选择器', 'bool': '开关', 'variable': '变量', 'constant': '常量',
 	'direction': '方向', 'move_event': '移动步骤', 'json_array': '参数数组',
 	'position': '坐标', 'color': '颜色', 'single_text': '单行文本', 'resource': '已导入资源',
+	'macro': '常量宏',
 }
 const CATEGORY_ORDER: Array[String] = ['system', 'typewriter', 'variables', 'movement', 'items', 'presentation', 'advanced']
 const CATEGORY_LABELS: Dictionary = {
@@ -32,7 +33,8 @@ const CATEGORY_COLORS: Dictionary = {
 const COMMAND_ORDER: Array[String] = [
 	'wait', 'call', 'print', 'type', 'clear_type', 'var', 'gvar',
 	'move', 'rand_move', 'tp', 'add_move_event', 'loop_move', 'start_move',
-	'set_visible', 'set_opacity', 'set_color', 'del_item', 'fade_out', 'dissolve',
+	'set_visible', 'set_opacity', 'set_color', 'set_shader', 'get_shader',
+	'set_shader_par', 'get_shader_par', 'del_item', 'fade_out', 'dissolve',
 	'loop_light', 'event_end_hint', 'play_se', 'play_bgm',
 	'play_user_se', 'play_user_bgm', 'play_user_animation',
 	'single_process', 'stop_single_process',
@@ -48,18 +50,18 @@ const COMMANDS: Dictionary = {
 	'print': {'label': '打印到控制台', 'category': 'system', 'args': [
 		{'key': 'text', 'label': '值', 'codec': 'data', 'modes': ['text', 'number', 'bool', 'variable', 'constant', 'item', 'expression'], 'default': {'mode': 'text', 'value': ''}},
 	]},
-	'type': {'label': '显示打字机文字', 'category': 'typewriter', 'args': [
+	'type': {'label': '打字机', 'category': 'typewriter', 'args': [
 		{'key': 'text', 'label': '文字', 'codec': 'type_text', 'modes': ['multiline', 'text', 'variable', 'constant', 'expression'], 'default': {'mode': 'multiline', 'value': ''}},
 		{'key': 'speed', 'label': '每字 tick', 'codec': 'int', 'modes': ['number', 'expression'], 'default': {'mode': 'number', 'value': 2}, 'optional': true},
 		{'key': 'start_delay', 'label': '开场延迟 tick', 'codec': 'int', 'modes': ['number', 'expression'], 'default': {'mode': 'number', 'value': 0}, 'optional': true},
-		{'key': 'tags', 'label': '标签（逗号分隔）', 'codec': 'text', 'modes': ['text', 'expression'], 'default': {'mode': 'text', 'value': ''}, 'optional': true},
+		{'key': 'tags', 'label': '标签（逗号分隔）', 'codec': 'text', 'modes': ['text', 'expression'], 'default': {'mode': 'text', 'value': ''}},
 		{'key': 'need_accept', 'label': '需要确认', 'codec': 'bool', 'modes': ['bool', 'expression'], 'default': {'mode': 'bool', 'value': true}, 'optional': true},
 		{'key': 'can_skip', 'label': '允许跳过', 'codec': 'bool', 'modes': ['bool', 'expression'], 'default': {'mode': 'bool', 'value': true}, 'optional': true},
 		{'key': 'has_animation', 'label': '逐字动画', 'codec': 'bool', 'modes': ['bool', 'expression'], 'default': {'mode': 'bool', 'value': true}, 'optional': true},
 		{'key': 'has_se', 'label': '打字音效', 'codec': 'bool', 'modes': ['bool', 'expression'], 'default': {'mode': 'bool', 'value': true}, 'optional': true},
 		{'key': 'is_dialog_end', 'label': '对话结束标记', 'codec': 'bool', 'modes': ['bool', 'expression'], 'default': {'mode': 'bool', 'value': false}, 'optional': true},
 		{'key': 'wait', 'label': '等待打字完成', 'codec': 'bool', 'modes': ['bool', 'expression'], 'default': {'mode': 'bool', 'value': true}, 'optional': true},
-		{'key': 'pos', 'label': '起始坐标', 'codec': 'position', 'modes': ['position', 'expression'], 'default': {'mode': 'position', 'value': [0, 0]}, 'optional': true},
+		{'key': 'pos', 'label': '起始坐标', 'codec': 'position', 'modes': ['position', 'expression'], 'default': {'mode': 'position', 'value': [0, 0]}},
 		{'key': 'offset', 'label': '偏移', 'codec': 'position', 'modes': ['position', 'expression'], 'default': {'mode': 'position', 'value': [0, 0]}, 'optional': true},
 	]},
 	'clear_type': {'label': '清除打字机文字', 'category': 'typewriter', 'args': [
@@ -106,6 +108,24 @@ const COMMANDS: Dictionary = {
 	'set_color': {'label': '设置字色', 'category': 'items', 'args': [
 		{'key': 'target', 'label': '目标', 'codec': 'item', 'modes': ['item', 'expression'], 'default': {'mode': 'item', 'value': '&self'}},
 		{'key': 'color', 'label': 'RGBA', 'codec': 'color', 'modes': ['color', 'expression'], 'default': {'mode': 'color', 'value': [1.0, 1.0, 1.0, 1.0]}},
+	]},
+	'set_shader': {'label': '设置着色器', 'category': 'presentation', 'args': [
+		{'key': 'target', 'label': '目标', 'codec': 'item', 'modes': ['item', 'expression'], 'default': {'mode': 'item', 'value': '&self'}},
+		{'key': 'path', 'label': '着色器（空为基础着色）', 'codec': 'resource', 'resource_kind': 'shaders', 'resource_allow_empty': true, 'modes': ['resource', 'text', 'variable', 'constant', 'expression'], 'default': {'mode': 'resource', 'value': ''}},
+	]},
+	'get_shader': {'label': '获取着色器路径', 'category': 'presentation', 'args': [
+		{'key': 'vars', 'label': '写入变量', 'codec': 'var_name', 'modes': ['single_text', 'variable', 'constant', 'expression'], 'default': {'mode': 'single_text', 'value': 'shader_ref'}},
+		{'key': 'target', 'label': '目标', 'codec': 'item', 'modes': ['item', 'expression'], 'default': {'mode': 'item', 'value': '&self'}},
+	]},
+	'set_shader_par': {'label': '设置着色器参数', 'category': 'presentation', 'args': [
+		{'key': 'target', 'label': '目标', 'codec': 'item', 'modes': ['item', 'expression'], 'default': {'mode': 'item', 'value': '&self'}},
+		{'key': 'par', 'label': 'uniform 名', 'codec': 'text', 'modes': ['text', 'variable', 'constant', 'expression'], 'default': {'mode': 'text', 'value': ''}},
+		{'key': 'value', 'label': '参数值', 'codec': 'data', 'modes': ['number', 'text', 'bool', 'variable', 'constant', 'expression'], 'default': {'mode': 'number', 'value': 0.0}},
+	]},
+	'get_shader_par': {'label': '获取着色器参数', 'category': 'presentation', 'args': [
+		{'key': 'vars', 'label': '写入变量', 'codec': 'var_name', 'modes': ['single_text', 'variable', 'constant', 'expression'], 'default': {'mode': 'single_text', 'value': 'shader_value'}},
+		{'key': 'target', 'label': '目标', 'codec': 'item', 'modes': ['item', 'expression'], 'default': {'mode': 'item', 'value': '&self'}},
+		{'key': 'par', 'label': 'uniform 名', 'codec': 'text', 'modes': ['text', 'variable', 'constant', 'expression'], 'default': {'mode': 'text', 'value': ''}},
 	]},
 	'del_item': {'label': '删除物件', 'category': 'items', 'args': [
 		{'key': 'target', 'label': '目标', 'codec': 'item', 'modes': ['item', 'expression'], 'default': {'mode': 'item', 'value': '&self'}},
@@ -158,6 +178,8 @@ const ALIASES: Dictionary = {
 	'变量': 'var', '全局变量': 'gvar', '移动': 'move', '随机移动': 'rand_move', '传送器': 'tp',
 	'添加移动事件': 'add_move_event', '循环移动序列': 'loop_move', '启动移动序列': 'start_move',
 	'设置可见属性': 'set_visible', '设置不透明度': 'set_opacity', '设置颜色属性': 'set_color',
+	'设置着色器': 'set_shader', '获取着色器': 'get_shader',
+	'设置着色器参数': 'set_shader_par', '获取着色器参数': 'get_shader_par',
 	'删除物件': 'del_item', '淡出删除': 'fade_out', '溶解删除': 'dissolve', '循环灯': 'loop_light',
 	'播放音效': 'play_se', '播放音乐': 'play_bgm', '返回': 'return', '叮': 'event_end_hint',
 	'播放外置音效': 'play_user_se', '播放外置音乐': 'play_user_bgm', '播放外置动画': 'play_user_animation',
@@ -219,6 +241,15 @@ static func summarize_block(block: Dictionary) -> String:
 			return _with_target(label, target, _summary_value(values.get('opacity', {})))
 		'set_color':
 			return _with_target(label, target, _summary_value(values.get('color', {})))
+		'set_shader':
+			var shader := _summary_value(values.get('path', {}))
+			return _with_target(label, target, '基础着色' if shader.is_empty() else shader)
+		'get_shader':
+			return _with_target(label, target, '→ ' + _summary_value(values.get('vars', {})))
+		'set_shader_par':
+			return _with_target(label, target, '%s = %s' % [_summary_value(values.get('par', {})), _summary_value(values.get('value', {}))])
+		'get_shader_par':
+			return _with_target(label, target, '%s → %s' % [_summary_value(values.get('par', {})), _summary_value(values.get('vars', {}))])
 		'fade_out', 'dissolve':
 			return _with_target(label, target, _summary_value(values.get('tick', {})) + ' tick')
 		'play_se', 'play_user_se':
@@ -374,7 +405,7 @@ static func _format_type_args(values: Array, specs: Array) -> String:
 		var rendered := ''
 		if str(specs[i]['codec']) == 'type_text':
 			rendered = _format_data(str(arg.get('mode', 'multiline')), arg.get('value'), 'data')
-		elif key == 'tags':
+		elif key == 'tags' and str(arg.get('mode', 'text')) != 'macro':
 			if str(arg.get('mode', 'text')) == 'text':
 				var arr: Array = []
 				for part in str(arg.get('value', '')).split(',', false):
@@ -565,6 +596,9 @@ static func _parse_argument(spec: Dictionary, raw: String, context: Dictionary) 
 	var text := raw.strip_edges()
 	if text.is_empty():
 		return {'ok': false}
+	var macro_name := _macro_reference(text, context)
+	if not macro_name.is_empty():
+		return _argument('macro', macro_name)
 	var codec := str(spec['codec'])
 	var modes: Array = spec['modes']
 	if codec == 'type_text':
@@ -622,6 +656,9 @@ static func _parse_argument(spec: Dictionary, raw: String, context: Dictionary) 
 	return _argument('expression', text) if modes.has('expression') else {'ok': false}
 
 static func _parse_data(text: String, modes: Array, context: Dictionary, codec: String = 'data') -> Dictionary:
+	var macro_name := _macro_reference(text, context)
+	if not macro_name.is_empty():
+		return _argument('macro', macro_name)
 	if modes.has('bool') and text in ['true', 'false']:
 		return _argument('bool', text == 'true')
 	if modes.has('number') and codec != 'text':
@@ -658,6 +695,19 @@ static func _resource_exists(value: String, context: Dictionary, kind: String, a
 static func _argument(mode: String, value: Variant) -> Dictionary:
 	return {'ok': true, 'argument': {'mode': mode, 'value': value}}
 
+## 宏不是内核表达式；只在自定义预设上下文里把完整 ${名称} 识别为宏求值。
+static func _macro_reference(text: String, context: Dictionary) -> String:
+	if text.length() < 4 or not text.begins_with('${') or not text.ends_with('}'):
+		return ''
+	var name := text.substr(2, text.length() - 3).strip_edges()
+	for macro in context.get('custom_macros', []):
+		if str(macro.get('name', '')) == name and not name.is_empty():
+			return name
+	return ''
+
+static func _macro_source(value: Variant) -> String:
+	return '${' + str(value) + '}'
+
 static func _binding_mode(text: String, modes: Array, context: Dictionary) -> String:
 	for binding in context.get('bindings', []):
 		if str(binding.get('name', '')) == text and not bool(binding.get('ambiguous', false)):
@@ -683,6 +733,8 @@ static func _format_argument(spec: Dictionary, argument: Dictionary) -> String:
 	var value = argument.get('value')
 	if codec == 'type_text':
 		return '{"text":' + _format_data(mode, value, 'data') + '}'
+	if mode == 'macro':
+		return _macro_source(value)
 	if codec == 'var_name':
 		return str(value)
 	if codec == 'direction' and mode == 'direction':
@@ -706,6 +758,7 @@ static func _format_data(mode: String, value: Variant, codec: String) -> String:
 		'text', 'multiline', 'resource': return JSON.stringify(str(value))
 		'bool': return 'true' if bool(value) else 'false'
 		'item', 'variable', 'constant', 'expression', 'single_text': return str(value)
+		'macro': return _macro_source(value)
 	return str(value)
 
 static func _optional_empty(spec: Dictionary, argument: Dictionary) -> bool:
@@ -792,26 +845,17 @@ static func _parse_type_args(raw_args: Array, context: Dictionary) -> Dictionary
 					for word in arr:
 						words.append(str(word))
 					values[index] = {'mode': 'text', 'value': ','.join(words)}
-				elif raw.begins_with('"') or raw.begins_with("'"):
-					var single = _json_parse(raw)
-					if not (single is String):
-						return {'ok': false, 'error': 'tags 必须是数组'}
-					values[index] = {'mode': 'text', 'value': str(single)}
-				else:
-					return {'ok': false, 'error': 'tags 必须是数组'}
-			'speed', 'start_delay':
-				if not raw.is_valid_int():
-					return {'ok': false, 'error': key + ' 必须是整数'}
-				values[index] = {'mode': 'number', 'value': int(raw)}
-			'need_accept', 'can_skip', 'has_animation', 'has_se', 'is_dialog_end', 'wait':
-				if raw not in ['true', 'false']:
-					return {'ok': false, 'error': key + ' 必须是 true/false'}
-				values[index] = {'mode': 'bool', 'value': raw == 'true'}
-			'pos', 'offset':
-				var pos = _json_parse(raw)
-				if not (pos is Array) or (pos as Array).size() != 2:
-					return {'ok': false, 'error': key + ' 必须是 [x, y]'}
-				values[index] = {'mode': 'position', 'value': [int(pos[0]), int(pos[1])]}
+					continue
+				var parsed := _parse_argument(specs[index], raw, context)
+				if not bool(parsed.get('ok', false)):
+					return {'ok': false, 'error': 'tags 不受积木支持'}
+				values[index] = parsed['argument']
+			_:
+				# 与其余积木共用求值器解析，确保 ${宏}、变量和表达式序列化后还能回读。
+				var parsed := _parse_argument(specs[index], raw, context)
+				if not bool(parsed.get('ok', false)):
+					return {'ok': false, 'error': key + ' 参数不受积木支持'}
+				values[index] = parsed['argument']
 	return {'ok': true, 'values': values}
 
 static func _extract_text_field(text: String) -> String:

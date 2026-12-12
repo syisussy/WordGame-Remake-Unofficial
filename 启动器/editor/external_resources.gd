@@ -5,14 +5,16 @@ extends RefCounted
 
 const AUDIO_EXTENSIONS: Array[String] = ['wav', 'ogg', 'mp3']
 const IMAGE_EXTENSIONS: Array[String] = ['png', 'jpg', 'jpeg', 'webp']
-const KINDS: Array[String] = ['se', 'bgm', 'animations']
+const KINDS: Array[String] = ['se', 'bgm', 'animations', 'shaders']
+const SHADER_EXTENSIONS: Array[String] = ['gdshader']
 
 static func scan(pack_path: String) -> Dictionary:
-	var out: Dictionary = {'se': [], 'bgm': [], 'animations': []}
+	var out: Dictionary = {'se': [], 'bgm': [], 'animations': [], 'shaders': []}
 	if pack_path.is_empty() or not DirAccess.dir_exists_absolute(pack_path):
 		return out
-	_scan_audio_dir(kind_root(pack_path, 'se'), '', 'sounds/se', out['se'])
-	_scan_audio_dir(kind_root(pack_path, 'bgm'), '', 'sounds/bgm', out['bgm'])
+	_scan_file_dir(kind_root(pack_path, 'se'), '', 'sounds/se', AUDIO_EXTENSIONS, out['se'])
+	_scan_file_dir(kind_root(pack_path, 'bgm'), '', 'sounds/bgm', AUDIO_EXTENSIONS, out['bgm'])
+	_scan_file_dir(kind_root(pack_path, 'shaders'), '', 'shaders', SHADER_EXTENSIONS, out['shaders'])
 	_scan_animation_dir(kind_root(pack_path, 'animations'), '', out['animations'])
 	# 序列帧目录作为整体展示，不再把每一帧重复列成独立图片；自定义路径仍可引用单帧。
 	var sequence_dirs := {}
@@ -38,9 +40,11 @@ static func kind_root(pack_path: String, kind: String) -> String:
 		'se': return root.path_join('sounds/se')
 		'bgm': return root.path_join('sounds/bgm')
 		'animations': return root.path_join('animations')
+		'shaders': return root.path_join('shaders')
 	return ''
 
-static func _scan_audio_dir(root: String, relative: String, prefix: String, out: Array) -> void:
+static func _scan_file_dir(root: String, relative: String, prefix: String,
+		extensions: Array[String], out: Array) -> void:
 	var current := root if relative.is_empty() else root.path_join(relative)
 	var dir := DirAccess.open(current)
 	if dir == null:
@@ -52,8 +56,8 @@ static func _scan_audio_dir(root: String, relative: String, prefix: String, out:
 			var child := name if relative.is_empty() else relative + '/' + name
 			var absolute := current.path_join(name)
 			if dir.current_is_dir():
-				_scan_audio_dir(root, child, prefix, out)
-			elif name.get_extension().to_lower() in AUDIO_EXTENSIONS:
+				_scan_file_dir(root, child, prefix, extensions, out)
+			elif name.get_extension().to_lower() in extensions:
 				out.append({
 					'name': child, 'path': prefix + '/' + child,
 					'absolute_path': absolute.replace('\\', '/'), 'kind': 'file',
@@ -102,7 +106,11 @@ static func import_files(pack_path: String, kind: String, sources: PackedStringA
 	var made := _ensure_dir(root)
 	if made != OK:
 		return {'ok': false, 'imported': imported, 'errors': ['无法创建资源目录：' + error_string(made)]}
-	var extensions := IMAGE_EXTENSIONS if kind == 'animations' else AUDIO_EXTENSIONS
+	var extensions: Array[String]
+	match kind:
+		'shaders': extensions = SHADER_EXTENSIONS
+		'animations': extensions = IMAGE_EXTENSIONS
+		_: extensions = AUDIO_EXTENSIONS
 	for source in sources:
 		if not FileAccess.file_exists(source):
 			errors.append(source.get_file() + '：文件不存在')

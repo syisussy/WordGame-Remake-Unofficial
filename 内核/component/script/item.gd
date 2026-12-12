@@ -42,9 +42,8 @@ func init_item_data(
 	if text_colorc is String and Color.html_is_valid(text_colorc):
 		text_color = Color(text_colorc)
 	elif text_colorc is Color:
-		# Color 入参视为已折算亮度的最终显示色（如拆字继承来源物件）；
-		# setter 会再乘一次 brightness，先除回去抵消
-		text_color = text_colorc / maxf(GameData.brightness, 0.001)
+		# Color 入参直接当最终显示色（如拆字继承来源物件）
+		text_color = text_colorc
 	else:
 		printerr("error: text_color属性格式或类型错误")
 		b = false
@@ -166,9 +165,26 @@ var pos: Vector2i = Vector2i(0, 0):
 # 物件名义上位置
 
 @export
-var size: Vector2 = Vector2(1.0, 1.0):
+var offset = Vector2(0, 0):
 	set(val):
-		scale = size
+		offset = val
+		if effect:
+			effect.position = -Vector2(block_w, block_w) + offset
+
+@export
+var text_scale: Vector2 = Vector2(1.0, 1.0):
+	set(val):
+		text_scale = val
+		if effect:
+			effect.scale = text_scale
+
+@export
+var text_rot: float = 0.0:
+	set(val):
+		text_rot = val
+		if effect:
+			effect.rotation_degrees = text_rot
+
 
 var footsteps: bool = false
 
@@ -178,7 +194,9 @@ var collider: Dictionary[Vector2i, bool] = {}
 var text_dict: Dictionary[Vector2i, String] = {}
 # 该物件的字面数据
 
-var collider_rect2: Rect2i = Rect2i(0, 0, 0, 0)
+var collider_rect2: Rect2i = Rect2i(0, 0, 0, 0):
+	set(val):
+		collider_rect2 = val
 # 该物件的范围边界，方便计算物件与物件间碰撞
 
 @export
@@ -186,9 +204,11 @@ var collider_switch: bool = true
 # 物件是否检查碰撞
 
 @export
-var text_color: Color = GameData.default_text_color * GameData.brightness:
+## 物件最终显示色。亮度不乘在这里——GameData.brightness 现在是 Ui 的全屏
+## 半透明黑遮罩，乘进颜色只会让「改档位前已经存在的物件」不跟着变暗
+var text_color: Color = GameData.default_text_color:
 	set(val):
-		text_color = val * GameData.brightness
+		text_color = val
 		if text_draw:
 			text_draw.redraw(text, text_color, rect_opacity, $SubViewport)
 		if mask:
@@ -237,6 +257,10 @@ var commands_data: Dictionary = {
 	'on_player_move_pos': -1,
 	'on_tick_pos': -1,
 	'on_init_pos': -1,
+	'on_open_esc_pos': -1,
+	'on_close_esc_pos': -1,
+	'on_switch_lang_pos': -1,
+	'on_kill_pos': -1,
 	'funcs': {},
 	'code': []
 }
@@ -255,7 +279,11 @@ const event_list: PackedStringArray = [
 	'on_split',
 	'on_player_move',
 	'on_tick',
-	'on_init'
+	'on_init',
+	'on_open_esc',
+	'on_close_esc',
+	'on_switch_lang',
+	'on_kill'
 ]
 
 func _ready() -> void:
@@ -290,7 +318,8 @@ func compile(code: String) -> Array:
 				if header in event_list:
 					commands_data[header + '_pos'] = result.size()
 					# 注册表事件段：编译时登记，触发端遍历注册表而非全图扫描
-					if header in ['on_tick', 'on_player_move', 'on_unpack', 'on_pack', 'on_fusion']:
+					if header in ['on_tick', 'on_player_move', 'on_unpack', 'on_pack',
+							'on_fusion', 'on_open_esc', 'on_close_esc', 'on_switch_lang']:
 						var list: Array[Item]
 						match header:
 							'on_tick':
@@ -303,6 +332,12 @@ func compile(code: String) -> Array:
 								list = GameData.interpreter.on_pack_item_list
 							'on_fusion':
 								list = GameData.interpreter.on_fusion_item_list
+							'on_open_esc':
+								list = GameData.interpreter.on_open_esc_item_list
+							'on_close_esc':
+								list = GameData.interpreter.on_close_esc_item_list
+							'on_switch_lang':
+								list = GameData.interpreter.on_switch_lang_item_list
 						# 去重：同一物件可能被地图加载和 create_item 各编译一次
 						if not list.has(self):
 							list.append(self)
@@ -1021,11 +1056,9 @@ func leave_fusion_state() -> void:
 		func(c: Color): _set_effective_text_color(c),
 		text_color, _fusion_origin_color, 0.25
 	)
-	var layer := get_node_or_null('effect_layer') as TextureRect
-	if layer:
-		layer.pivot_offset = layer.size * 0.5
-		layer.scale = squash
-		_fusion_leave_tween.tween_property(layer, 'scale', Vector2.ONE, 0.25)
+	var t = text_scale
+	text_scale = squash
+	_fusion_leave_tween.tween_property(self, 'text_scale', t, 0.25)
 
 ## 清掉离开回弹留下的缩放
 func _reset_effect_layer_scale() -> void:
@@ -1039,9 +1072,9 @@ func begin_fusion_hop() -> void:
 		text = _fusion_origin_text
 		_set_effective_text_color(_fusion_origin_color)
 
-## 按"最终显示色"赋值：text_color setter 会再乘一次 brightness，这里先除回去
+## 按"最终显示色"赋值
 func _set_effective_text_color(c: Color) -> void:
-	text_color = c / maxf(GameData.brightness, 0.001)
+	text_color = c
 
 @export
 var move_ticknum = 3
@@ -1394,13 +1427,11 @@ func squeeze_out_of_way(priority_dir: int = -1) -> bool:
 ## 挤压动画：沿运动轴压到 0.8、垂直拉到 1.2，边挤边滑，0.2s 回弹。
 ## 缩放落在 effect_layer 上（pivot 居中），不动 Item.position 以免和滑行打架。
 func _play_squeeze_anim(vec: Vector2, from: Vector2) -> void:
-	var layer := get_node_or_null('effect_layer') as TextureRect
-	if layer:
-		layer.pivot_offset = layer.size * 0.5
-		layer.scale = Vector2(0.8, 1.2) if vec.x != 0.0 else Vector2(1.2, 0.8)
-		var ts := create_tween()
-		ts.tween_property(layer, 'scale', Vector2.ONE, 0.2) \
-			.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	var t = text_scale
+	text_scale = Vector2(0.8, 1.2) if vec.x != 0.0 else Vector2(1.2, 0.8)
+	var ts := create_tween()
+	ts.tween_property(self, 'text_scale', t, 0.2) \
+		.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	var tw := create_tween()
 	tw.tween_property(self, 'position', from + vec * Item.block_w, 0.16) \
 		.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
@@ -1452,6 +1483,7 @@ func move(d:GameData.direction):
 		# 玩家撞到我 → 额外触发玩家专属事件（其他物件挤/推/移动撞到我，只触发 on_touch）
 		if self.name == 'player':
 			t.execute('on_p_touch')
+	pos = pos
 	match d:
 		GameData.direction.up:
 			if not collider_switch or (system.collision_detection(self, d) and system.border_wall(self, d)):
@@ -1657,6 +1689,9 @@ func _exit_tree() -> void:
 		GameData.interpreter.on_unpack_item_list.erase(self)
 		GameData.interpreter.on_pack_item_list.erase(self)
 		GameData.interpreter.on_fusion_item_list.erase(self)
+		GameData.interpreter.on_open_esc_item_list.erase(self)
+		GameData.interpreter.on_close_esc_item_list.erase(self)
+		GameData.interpreter.on_switch_lang_item_list.erase(self)
 
 
 ## BFS 寻路：返回方向数组（GameData.direction）。
@@ -1991,8 +2026,9 @@ func reset_mask(node, txt, lev=0):
 		po.x += block_w
 	return list
 
-## 给物件应用着色器：参数可以是着色器代码字符串，也可以是 Shader 资源
-## 重复调用复用同一材质；返回材质以便继续设置 uniform 参数
+## 用户着色器与官方效果共用 effect_layer 的唯一材质槽，新着色器直接顶替旧着色器。
+## shader_ref 只记录用户外置 shader；官方 cut / dissolve 接管后必须清掉该记录。
+## 返回材质以便调用方继续设置 uniform 参数。
 var _shader: Shader = null
 var _shader_material: ShaderMaterial = null
 
@@ -2004,6 +2040,7 @@ func apply_shader(source) -> ShaderMaterial:
 		_shader = null
 		_shader_material = source.duplicate()
 		$effect_layer.material = _shader_material
+		shader_ref = ''
 		return _shader_material
 	if source is Shader:
 		shader = source
@@ -2023,13 +2060,15 @@ func apply_shader(source) -> ShaderMaterial:
 		_shader_material = ShaderMaterial.new()
 		$effect_layer.material = _shader_material
 	_shader_material.shader = shader
+	shader_ref = ''
 	return _shader_material
 
-## 移除物件着色器
-func clear_shader():
+## 移除 effect_layer 上当前唯一的着色器，不区分其来源。
+func clear_shader() -> void:
 	_shader = null
 	_shader_material = null
 	$effect_layer.material = null
+	shader_ref = ''
 
 enum delete_eff {
 	none = 0,
@@ -2053,24 +2092,44 @@ func _finalize_delete() -> void:
 		get_parent().remove_child(self)
 	queue_free()
 
+## on_kill 钩子是否已跑过（一个物件只跑一次）
+var _on_kill_started := false
+
+## 删除物件。有 on_kill 声明时先把钩子脚本排进解释器，**脚本整帧跑完**
+## （含 wait / 打字机等阻塞）才真正执行删除动画；没有声明则原样立即删。
+## 斩击的 can_delete 失败分支不算死亡，不触发钩子。
 func delete_self(eff:delete_eff, args1=0) -> bool:
 	if doomed_object:
 		return true
 	doomed_object = true
+	if eff == delete_eff.sword and not can_delete:
+		var fail_cut = GameData.animation_object['cut'].instantiate()
+		fail_cut.play(&'nop')
+		fail_cut.position = collider_rect2.size * block_w / 2.0
+		fail_cut.scale += Vector2(collider_rect2.size) * 0.2
+		add_child(fail_cut)
+		var fail_tween = create_tween()
+		fail_tween.tween_callback(fail_cut.queue_free).set_delay(0.8)
+		Sound.play_random("sword/fail/")
+		return false
+	if not _on_kill_started and int(commands_data.get('on_kill_pos', -1)) >= 0:
+		_on_kill_started = true
+		var interp = GameData.interpreter
+		if interp != null and is_instance_valid(interp):
+			# 解释器帧结束回调 → 真正删除；帧被错误终止时也会走（不会卡住物件）
+			interp.append(self, int(commands_data['on_kill_pos']), 0,
+					func(): _perform_delete(eff, args1))
+			return true
+	_perform_delete(eff, args1)
+	return true
+
+
+## 真正的删除表现（原 delete_self 的 match 主体）
+func _perform_delete(eff:delete_eff, args1=0) -> void:
 	match eff:
 		delete_eff.none:
 			_finalize_delete()
 		delete_eff.sword:
-			if not can_delete:
-				var cut = GameData.animation_object['cut'].instantiate()
-				cut.play(&'nop')
-				cut.position = collider_rect2.size * block_w / 2.0
-				cut.scale += Vector2(collider_rect2.size) * 0.2
-				add_child(cut)
-				var tween = create_tween()
-				tween.tween_callback(cut.queue_free).set_delay(0.8)
-				Sound.play_random("sword/fail/")
-				return false
 			var cut_material := apply_shader(GameData.cut)
 			if cut_material:
 				var rot = randi_range(10, 70)
@@ -2096,7 +2155,7 @@ func delete_self(eff:delete_eff, args1=0) -> bool:
 			var dissolve_material := apply_shader(GameData.dissolve)
 			if dissolve_material == null:
 				_finalize_delete()
-				return true
+				return
 			# args1 语义与 fade_out 一致：整数 tick，20 tick = 1.0 秒
 			var time_sec: float = 0.05 * args1 if (args1 is int and args1 > 0) else 1.0
 			dissolve_material.set_shader_parameter("time", 0.0)
@@ -2111,7 +2170,6 @@ func delete_self(eff:delete_eff, args1=0) -> bool:
 			tween.tween_property(self, "opacity", 0.0, 0.05*args1) \
 				.set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_SINE)
 			tween.tween_callback(_finalize_delete)
-	return true
 
 @onready
 var direction_marker = $direction_marker
@@ -2157,6 +2215,19 @@ func execute(mode:String, delay:int = 0) -> bool:
 	if label < 0:
 		return false
 	GameData.interpreter.append(self, label, delay)
+	return true
+
+
+func immediately_execute(mode: String) -> bool:
+	var label = commands_data.get(mode + '_pos')
+	if label == null:
+		printerr('error: 未定义的调用模式')
+		return false
+	if label < 0:
+		return false
+	var interpreter = GameData.interpreter
+	interpreter.append(self, label, 0)
+	interpreter.run_immediate(interpreter.schedule[-1])
 	return true
 
 
@@ -2257,3 +2328,25 @@ func loop_light_off() -> void:
 		if is_instance_valid(lamp):
 			lamp.queue_free()
 	loop_lights.clear()
+
+## 当前生效的用户外置 shader 归一化 id（'' = 无用户 shader）。存档持久化用。
+var shader_ref: String = ''
+
+## 挂用户着色器。ref 接受六种写法（见 MapLoader.external_resource_id）。
+## 空 / 查不到 → 清空 effect_layer；有效路径 → 顶替当前官方或用户着色器。
+func set_shader(ref: String) -> void:
+	var shader: Shader = null
+	var effective := ''
+	var id := MapLoader.external_resource_id(ref, 'shaders')
+	if id != '':
+		var ext = MapLoader.gdshaders.get(id)
+		if ext is Shader:
+			shader = ext
+			effective = id
+		else:
+			printerr('Item: shader 未登记 "%s"' % [id])
+	if shader == null:
+		clear_shader()
+		return
+	apply_shader(shader)
+	shader_ref = effective

@@ -1304,7 +1304,7 @@ tween 队列, true, "动画句柄"
 | `par` | String | property | 属性名 |
 | `target` | 物件 | property / callback | 目标物件 |
 | `val` | 任意 | property | 目标值，类型必须与当前值一致 |
-| `tick` | int | property / interval | 时长，`0.05 * tick` 秒 |
+| `time` | 数字 | property / interval / shader | 时长，单位为秒，可填整数或小数 |
 | `method` | String | callback | 要调用的方法 |
 | `args` | Array | callback | 方法参数 |
 
@@ -1314,7 +1314,7 @@ tween 队列, true, "动画句柄"
 
 ```
 tween [
-	{"type": "property", "target": &我, "par": "opacity", "val": 0.0, "tick": 20},
+	{"type": "property", "target": &我, "par": "opacity", "val": 0.0, "time": 1.0},
 	{"type": "callback", "target": &我, "method": "delete_self", "args": [0], "delay": 0.1}
 ], true
 ```

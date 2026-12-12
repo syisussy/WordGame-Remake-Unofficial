@@ -8,7 +8,7 @@ extends CompBase
 const VariantLenientParser = preload('res://editor/variant_lenient.gd')
 
 # ---------- 补全数据（内核指令集） ----------
-## 13 个事件段（内核 item.gd event_list），段名全部以 on_ 开头。
+## 17 个事件段（内核 item.gd event_list），段名全部以 on_ 开头。
 const EVENTS: Dictionary = {
 	'on_start': '游戏开始',
 	'on_touch': '被物件碰到时',
@@ -24,14 +24,18 @@ const EVENTS: Dictionary = {
 	'on_player_move': '玩家每次移动后',
 	'on_tick': '每 tick 触发',
 	'on_init': '地图初始化时触发（比start更早）',
+	'on_open_esc': '玩家尝试打开 Esc（会挡下这次打开，由脚本决定何时 open_esc）',
+	'on_close_esc': '玩家关闭 Esc 时',
+	'on_switch_lang': '玩家切换简体辅助功能时（Esc 里切换会等关闭后执行）',
+	'on_kill': '物件被删除前（脚本跑完才真正删除）',
 }
 ## 全部操作码：command_args_num 的运行期指令 + 8 个编译期控制关键字。
 ## jmp / if_jmp / call_jmp 是内部跳转指令，不对普通用户开放补全（内核仍支持手写）。
 const OPS: Array[String] = [
 	'if_then', 'else', 'end', 'while', 'for', 'for_in', 'func', 'break', 'continue',
 	'move', 'rand_move', 'jump', 'jump_to', 'jump_random',
-	'pull', 'unpull', 'wait', 'wait_player', 'var', 'gvar', 'tp',
-	'type', 'clear_type', 'print', 'return', 'call', 'ret',
+	'pull', 'unpull', 'wait', 'request_time_slice', 'wait_player', 'var', 'gvar', 'tp', 'tp_anchor',
+	'type', 'clear_type', 'print', 'return', 'call', 'lambda_call', 'ret',
 	'if_wait', 'execute', 'schedule', 'arrange_add', 'arrange_set', 'arrange_remove',
 	'arrange_clear', 'arrange_animation', 'method_call', 'set_data', 'get_data', 'get_face',
 	'insert', 'remove', 'get', 'set', 'cut', 'unpack', 'pack', 'fusion', 'squeeze',
@@ -46,18 +50,21 @@ const OPS: Array[String] = [
 	'start_move', 'loop_move', 'stop_move', 'get_item', 'play_animation', 'play_se',
 	'play_bgm', 'play_user_se', 'play_user_bgm', 'play_user_animation', 'switch_map',
 	'camera_move', 'camera_zoom', 'camera_follow', 'save', 'load', 'has_save', 'clear_save',
+	'set_setting', 'get_setting', 'get_setting_index', 'get_setting_list',
+	'open_esc', 'close_esc', 'close_game',
 	'fade_in_bgm', 'fade_out_bgm', 'stop_bgm', 'boom', 'set_level_id', 'int3',
 	'get_tick', 'death', 'event_end_hint', 'loop_light', 'de_loop_light', 'pause',
 	'off_load', 'on_load',
 	'single_process', 'stop_single_process', 'get_item_char', 'get_char', 'instance_valid',
-	'mask', 'iteration_list', 'get_text', 'set_text'
+	'mask', 'iteration_list', 'get_text', 'set_text',
+	'set_shader', 'get_shader', 'set_shader_par', 'get_shader_par', 'add_shader_texture'
 ]
 ## 中文别名（内核 command_name_cn 原表）：中文 → 英文操作码。
 const CN_OPS: Dictionary = {
 	'如果': 'if_then', '否则': 'else', '结束': 'end', '条件循环': 'while',
 	'为计数循环': 'for', '遍历': 'for_in', '定义函数': 'func', '跳出': 'break', '重来': 'continue',
 	'条件等待': 'if_wait',
-	'等待': 'wait', '玩家等待': 'wait_player', '返回': 'return', '函数返回': 'ret',
+	'等待': 'wait', '申请时间片': 'request_time_slice', '玩家等待': 'wait_player', '返回': 'return', '函数返回': 'ret',
 	'变量': 'var', '全局变量': 'gvar', '设置属性': 'set_data', '读取属性': 'get_data',
 	'转整数': 'int', '转浮点': 'float', '转字符串': 'str', '取长度': 'len',
 	'拼接': 'join', '包含': 'in', '插入': 'insert', '移除元素': 'remove',
@@ -65,7 +72,7 @@ const CN_OPS: Dictionary = {
 	'是否字符串': 'is_string', '是否数组': 'is_array', '是否字典': 'is_map',
 	'取随机整数': 'randi', '取随机浮点数': 'randf',
 	'移动': 'move', '随机移动': 'rand_move', '跳跃': 'jump', '跳到': 'jump_to',
-	'随机跳跃': 'jump_random', '传送器': 'tp', '拉拽': 'pull', '解除拉拽': 'unpull',
+	'随机跳跃': 'jump_random', '传送器': 'tp', '锚点传送': 'tp_anchor', '拉拽': 'pull', '解除拉拽': 'unpull',
 	'移动到': 'goto', '添加移动事件': 'add_move_event', '弹出移动事件': 'pop_move_event',
 	'清空移动事件': 'clear_move_event', '启动移动序列': 'start_move',
 	'循环移动序列': 'loop_move', '停止移动序列': 'stop_move',
@@ -94,7 +101,10 @@ const CN_OPS: Dictionary = {
 	'播放外置音效': 'play_user_se', '播放外置音乐': 'play_user_bgm',
 	'播放外置动画': 'play_user_animation', '音乐淡入': 'fade_in_bgm',
 	'音乐淡出': 'fade_out_bgm', '停止音乐': 'stop_bgm',
-	'保存': 'save', '读档': 'load', '检查存档': 'has_save', '清除存档': 'clear_save', '切换地图': 'switch_map',
+	'保存': 'save', '读档': 'load', '检查存档': 'has_save', '清除存档': 'clear_save',
+	'设置状态': 'set_setting', '读取状态': 'get_setting',
+	'获取状态索引': 'get_setting_index', '获取状态列表': 'get_setting_list',
+	'打开沉思': 'open_esc', '关闭沉思': 'close_esc', '关闭游戏': 'close_game', '切换地图': 'switch_map',
 	'设置关卡id': 'set_level_id', '移动摄像机': 'camera_move', '缩放摄像机': 'camera_zoom',
 	'摄像机跟随': 'camera_follow', '获取刻数': 'get_tick', '断点': 'int3',
 	'玩家死亡': 'death', '叮': 'event_end_hint', '循环灯': 'loop_light', '取消循环灯': 'de_loop_light',
@@ -103,7 +113,9 @@ const CN_OPS: Dictionary = {
 	'陷入单进程': 'single_process', '停止单进程': 'stop_single_process',
 	'获取物件坐标字面': 'get_item_char', '获取地图坐标字面': 'get_char', '检查对象': 'instance_valid',
 	'遮罩': 'mask', '迭代列表': 'iteration_list', '读取字面': 'get_text', '设置字面': 'set_text',
-	
+	'设置着色器': 'set_shader','获取着色器': 'get_shader',
+	'设置着色器参数': 'set_shader_par','获取着色器参数': 'get_shader_par',
+	'添加着色器贴图': 'add_shader_texture',
 }
 const PAIRS: Dictionary = {'{': '}', '[': ']', '(': ')', '"': '"', "'": "'"}
 const CLOSERS: Dictionary = {'}': '{', ']': '[', ')': '('}
@@ -132,6 +144,7 @@ const OP_SIGNATURES: Dictionary = {
 	# 移动 / 传送
 	'move': ['目标(item)', '方向(string)'], 'rand_move': ['目标(item)'], 'jump': ['目标(item)', '偏移量(vec2_array)'],
 	'jump_to': ['目标(item)', '坐标(vec2_array)'], 'jump_random': ['目标(item)'], 'tp': ['目标(item)', '坐标(vec2_array)'],
+	'tp_anchor': ['物件数组(vars)', '坐标(vec2_array)'],
 	'pull': ['目标(item)', '方向(string)'], 'unpull': ['目标(item)'],
 	# 流程 / 变量
 	'wait': ['延迟刻(int)'], 'wait_player': ['延迟刻(int)'], 'var': ['vars', '值(any)'], 'gvar': ['vars', '值(any)'],
@@ -178,6 +191,7 @@ const OP_SIGNATURES: Dictionary = {
 	# 创建 / 补间 / 物件
 	'new_item': ['物件属性(dict)', '~是否淡入(bool)', '~淡入刻数(int)', '~引用(vars)'],
 	'copy_item': ['复制对象(item)', '物件属性(dict)', '~是否淡入(bool)', '~淡入刻数(int)', '~引用(vars)'],
+	'lambda_call': ['代码字符串(string)', '参数列表(array)'],
 	'tween': ['队列(array)', '~等待动画完成(bool)', '~引用(vars)'],
 	'stop_tween': ['tween引用(vars)'], 'get_item': ['vars', '坐标(vec2_array)'], 'boom': ['坐标(vec2_array)'],
 	# 寻路 / 移动序列
@@ -192,11 +206,16 @@ const OP_SIGNATURES: Dictionary = {
 	'fade_in_bgm': ['刻数(int)', '~音量增倍(float)'], 'fade_out_bgm': ['刻数(int)'], 'stop_bgm': [],
 	# 地图 / 相机
 	'switch_map': ['地图名称(string)', '~过场ID(string)', '~刻数(int)'], 'camera_move': ['坐标(vec2_array)', '~刻数(int)'],
-	'camera_zoom': ['缩放倍率(float)', '~刻数(int)'], 'camera_follow': ['摄像机是否跟随玩家(bool)'],
+	'camera_zoom': ['缩放倍率(float)', '~刻数(int)'], 'camera_follow': ['X轴跟随玩家(bool)', 'Y轴跟随玩家(bool)'],
 	# 存档 / 系统 / 杂项
-	'save': [], 'load': [], 'has_save': ['vars'], 'clear_save': ['~地图名称(string)'], 'set_level_id': ['关卡ID(string)'], 'int3': [],
+	'save': [], 'load': [], 'has_save': ['vars'], 'clear_save': ['~地图名称(string)'],
+	'set_setting': ['状态名(string)', '值(string或索引)'], 'get_setting': ['vars', '状态名(string)'],
+	'get_setting_index': ['vars', '状态名或序号(any)'], 'get_setting_list': ['vars'],
+	'open_esc': [], 'close_esc': [], 'close_game': [],
+	'set_level_id': ['关卡ID(string)'], 'int3': [],
 	'get_tick': ['vars'], 'death': ['死亡提示(string)', '~打字速度(float)'], 'event_end_hint': ['目标(item)'],
 	'loop_light': ['目标(item)'], 'de_loop_light': ['目标(item)'], 'pause': ['目标(item)', '是否暂停目标(bool)'],
+	'request_time_slice': ['时间片毫秒数(int，0～100)'],
 	'off_load': [], 'on_load': [],
 	# 内部跳转（内核支持手写，不在补全列表，但悬停仍注解）
 	'jmp': ['跳转地址(int)'], 'if_jmp': ['表达式(any)', '跳转地址(int)'], 'call_jmp': ['跳转地址(any)', '参数组(dict)'],
@@ -206,7 +225,11 @@ const OP_SIGNATURES: Dictionary = {
 	'get_item_char': ['vars', '目标(item)', '坐标(vec2_array)'], 'get_char': ['vars', '坐标(vec2_array)'],
 	# 检查对象是否有效
 	'instance_valid': ['vars', '目标(object)'],
-	'mask': ['刻数(int)', '颜色(string)'], 'get_text': ['vars', '目标(item)'], 'set_text': ['目标(item)', '字面(string)']
+	'mask': ['刻数(int)', '颜色(string)'], 'get_text': ['vars', '目标(item)'], 'set_text': ['目标(item)', '字面(string)'],
+	# 着色器（外置资源/外置资源/shaders/ 下，id 为相对路径去 .gdshader）
+	'set_shader': ['目标(item)', '着色器路径(string)'], 'get_shader': ['vars', '目标(item)'],
+	'set_shader_par': ['目标(item)', 'uniform名(string)', '值(any)'], 'get_shader_par': ['vars', '目标(item)', 'uniform名(string)'],
+	'add_shader_texture': ['目标(item)', 'uniform名(string)', '贴图或动画(string)', '~帧率(float)'],
 }
 
 # ---------- 参数补全模板 ----------
@@ -241,15 +264,18 @@ const CREATE_ITEM_TPL := '{\n"name": "新物件",\n"text": "",\n"pos": [0, 0],\n
 ## play_user_animation 配置字典：path 必填，其余可省略（省略走内核缺省）。
 ## 第二参写变量名，把生成的 Sprite2D 节点存进变量供 tween 等控制指令使用。
 const USER_ANIM_TPL := '{\n"path": "",\n"size": [1.0, 1.0],\n"pos": null,\n"rotation_deg": 0.0,\n"fps": 8.0,\n"loop": false\n}'
-## tween 是数组套字典；三种 type 各有必填字段，ease=in_out/in/out/out_in，
-## mode=linear/sine/quint/quart/quad/expo/elastic/cubic/circ/bounce/back/spring。
+## tween 是数组套字典；property / callback / interval / shader 各有必填字段。
+## property / interval / shader 的 time 是时长秒数（int/float），delay 同样是秒。
+## ease=in_out/in/out/out_in；mode=linear/sine/quint/quart/quad/expo/elastic/cubic/circ/bounce/back/spring。
 const TWEEN_TPLS: Array = [
 	{'key': 'property', 'display': '补间 · property 属性动画',
-	 'insert': '[{\n"type": "property",\n"target": "&self",\n"par": "opacity",\n"val": 1.0,\n"tick": 20,\n"ease": "in_out",\n"mode": "linear",\n"delay": 0.0,\n"parallel": false\n}]'},
-	{'key': 'callback', 'display': '补间 · callback 回调方法',
-	 'insert': '[{\n"type": "callback",\n"target": "&self",\n"method": "方法名",\n"args": [],\n"delay": 0.0,\n"parallel": false\n}]'},
+	 'insert': '[{\n"type": "property",\n"target": "&self",\n"par": "opacity",\n"val": 1.0,\n"time": 1.0,\n"ease": "in_out",\n"mode": "linear",\n"delay": 0.0,\n"parallel": false\n}]'},
+	{'key': 'callback', 'display': '补间 · callback 匿名脚本',
+	 'insert': '[{\n"type": "callback",\n"code": "print args",\n"args": [],\n"delay": 0.0,\n"parallel": false\n}]'},
 	{'key': 'interval', 'display': '补间 · interval 计时等待',
-	 'insert': '[{\n"type": "interval",\n"tick": 20,\n"delay": 0.0,\n"parallel": false\n}]'},
+	 'insert': '[{\n"type": "interval",\n"time": 1.0,\n"delay": 0.0,\n"parallel": false\n}]'},
+	{'key': 'shader', 'display': '补间 · shader 着色器参数',
+	 'insert': '[{\n"type": "shader",\n"target": "&self",\n"par": "t",\n"from": 0.0,\n"val": 1.0,\n"time": 1.0,\n"ease": "in_out",\n"mode": "linear",\n"delay": 0.0,\n"parallel": false\n}]'},
 ]
 ## add_move_event 事件字典：command 必填；args 依 command 变化。
 const MOVE_EVENT_TPLS: Array = [
@@ -267,6 +293,14 @@ const MOVE_EVENT_TPLS: Array = [
 const BOOL_CANDIDATES: Array = [
 	{'key': 'false', 'insert': 'false', 'display': 'false'},
 	{'key': 'true', 'insert': 'true', 'display': 'true'},
+]
+## 官方状态名（内核 GameData.OFFICIAL_SETTINGS 同名同序；自定义状态由地图包
+## 元数据 new_settings 声明，编辑器读不到，手写即可）
+const SETTING_NAME_CANDIDATES: Array = [
+	{'key': '"設定音效音量"', 'insert': '"設定音效音量"', 'display': '"設定音效音量" · 官方 · 無/微/小/中/大/巨'},
+	{'key': '"設定音樂音量"', 'insert': '"設定音樂音量"', 'display': '"設定音樂音量" · 官方 · 無/微/小/中/大/巨'},
+	{'key': '"設定畫面亮度"', 'insert': '"設定畫面亮度"', 'display': '"設定畫面亮度" · 官方 · 暗/中/亮'},
+	{'key': '"簡體輔助功能"', 'insert': '"簡體輔助功能"', 'display': '"簡體輔助功能" · 官方 · 關/開'},
 ]
 const ARG_COMPLETIONS: Dictionary = {
 	'type': {0: [
@@ -291,7 +325,7 @@ const ARG_COMPLETIONS: Dictionary = {
 	'arrange_animation': {2: BOOL_CANDIDATES},   # down
 	'goto': {2: BOOL_CANDIDATES},                # wait
 	'loop_move': {1: BOOL_CANDIDATES},           # on
-	'camera_follow': {0: BOOL_CANDIDATES},       # on_off（内核也接受数字）
+	'camera_follow': {0: BOOL_CANDIDATES, 1: BOOL_CANDIDATES}, # x_on, y_on（内核也接受数字）
 	'pause': {1: BOOL_CANDIDATES},               # onoff
 	'play_user_animation': {0: [{'key': 'cfg', 'insert': USER_ANIM_TPL, 'display': '外置动画配置字典'}]},
 	# switch_map 第二参数是过场动画 ID（第一参数才是地图名称）。
@@ -307,6 +341,10 @@ const ARG_COMPLETIONS: Dictionary = {
 	'set_del': {1: BOOL_CANDIDATES},             # bol
 	'set_push': {1: BOOL_CANDIDATES},            # bol
 	'set_split': {1: BOOL_CANDIDATES},           # bol
+	# 状态设置：第一参数是状态名（官方四项；自定义名由地图元数据声明）
+	'set_setting': {0: SETTING_NAME_CANDIDATES},
+	'get_setting': {1: SETTING_NAME_CANDIDATES},
+	'get_setting_index': {1: SETTING_NAME_CANDIDATES},
 }
 
 # ---------- 字典键补全 ----------
@@ -422,8 +460,9 @@ var _items: Array = []
 var _current_item_id := -1
 var _all_candidates: Array = []
 var _candidates: Array = []
-var _dict_keys_cache: Dictionary = {}  # 指令名 → 键候选数组（从模板解析后缓存）
+var _dict_keys_cache: Dictionary = {}  # 指令名#tween类型 → 键候选数组（从模板解析后缓存）
 var _dict_open_line := -1             # 光标所在宿主字典的开括号行（算键缩进用）
+var _dict_open_col := -1              # 开括号列（读取当前字典的 type 用）
 var _completion_is_dict_key := false  # 本次补全是否为字典键补全
 var _token := ''
 var _error_lines: Array = []
@@ -526,6 +565,7 @@ func _open_fullscreen() -> void:
 		_fullscreen_layer.layer = 10
 		get_tree().root.add_child(_fullscreen_layer)
 		_fullscreen_dialog = FullscreenOverlay.new()
+		_fullscreen_dialog.set_meta('editor_local_text_history', true)
 		_fullscreen_layer.add_child(_fullscreen_dialog)
 		_fullscreen_dialog.visible = false
 		var box := VBoxContainer.new()
@@ -833,11 +873,32 @@ func _update_completion(force: bool = false) -> void:
 		return
 	_show_completion()
 
+## 读取当前 tween 字典中已经写明的 type；尚未填写时返回空串并展示四种键并集。
+func _tween_type_at_caret() -> String:
+	if _dict_open_line < 0 or _dict_open_col < 0:
+		return ''
+	var source := ''
+	var caret_line := _surface.get_caret_line()
+	for ln in range(_dict_open_line, caret_line + 1):
+		var row := _surface.get_line(ln)
+		var start := _dict_open_col if ln == _dict_open_line else 0
+		var end := mini(_surface.get_caret_column(), row.length()) if ln == caret_line else row.length()
+		if end < start:
+			continue
+		source += row.substr(start, end - start) + '\n'
+	var re := RegEx.new()
+	re.compile('"type"\\s*:\\s*"([^"\\n]+)"')
+	var matches := re.search_all(source)
+	return matches.back().get_string(1) if not matches.is_empty() else ''
+
+
 ## 从 DICT_KEY_SOURCES 解析某指令字典参数的键候选，结果缓存。
-## 模板 insert 是 JSON 字符串：普通字典直接取 keys；'TWEEN'/'MOVE_EVENT' 是候选数组，取并集。
+## tween 已声明 type 时只取该类型模板，其他字典与未声明 type 的 tween 取并集。
 func _dict_key_candidates(op: String) -> Array:
-	if _dict_keys_cache.has(op):
-		return _dict_keys_cache[op]
+	var tween_type := _tween_type_at_caret() if op == 'tween' else ''
+	var cache_key := op + ('#' + tween_type if not tween_type.is_empty() else '')
+	if _dict_keys_cache.has(cache_key):
+		return _dict_keys_cache[cache_key]
 	var specs: Dictionary = DICT_KEY_SOURCES.get(op, {})
 	var parsed_sets: Array = []
 	for arg in specs:
@@ -846,6 +907,8 @@ func _dict_key_candidates(op: String) -> Array:
 			# TWEEN 模板是数组套字典 '[{...}]'，MOVE_EVENT 是单字典 '{...}'——整串解析后按类型取键。
 			var tpls: Array = TWEEN_TPLS if src == 'TWEEN' else MOVE_EVENT_TPLS
 			for t in tpls:
+				if src == 'TWEEN' and not tween_type.is_empty() and str(t.get('key', '')) != tween_type:
+					continue
 				var parsed = JSON.parse_string(str(t.get('insert', '')))
 				if parsed is Dictionary:
 					parsed_sets.append(parsed)
@@ -868,7 +931,7 @@ func _dict_key_candidates(op: String) -> Array:
 			seen[ks] = true
 			# insert 是完整 '"key": '，冒号后留空格方便直接接值；token 会连同已有开引号一起被替换。
 			out.append({'key': ks, 'insert': '"' + ks + '": ', 'display': '"' + ks + '"'})
-	_dict_keys_cache[op] = out
+	_dict_keys_cache[cache_key] = out
 	return out
 
 ## 跨行扫描整篇（到光标为止），返回光标所在「已知字典字面量」的宿主指令名；否则返回空串。
@@ -877,7 +940,7 @@ func _dict_key_candidates(op: String) -> Array:
 func _dict_host_at_caret() -> String:
 	var caret_line := _surface.get_caret_line()
 	var caret_col := _surface.get_caret_column()
-	var stack: Array = []  # 每项 [open_char, 该行归一化操作码, 该行开括号前文本, 开括号所在行号]
+	var stack: Array = []  # 每项 [open_char, 宿主操作码, 参数索引计算文本, 开括号行号, 开括号列]
 	for ln in range(caret_line + 1):
 		var text: String = _surface.get_line(ln)
 		var limit: int = text.length()
@@ -905,7 +968,17 @@ func _dict_host_at_caret() -> String:
 				continue
 			if c in ['{', '[', '(']:
 				var prefix := text.substr(0, i).strip_edges(true, false)
-				stack.append([c, _opcode_of_line(prefix), prefix, ln])
+				var host_op := _opcode_of_line(prefix)
+				var arg_prefix := prefix
+				# 多行 tween [ { } ]：单独一行的 { 没有操作码，继承外层数组的宿主与参数位置。
+				if host_op.is_empty() and prefix.strip_edges().is_empty():
+					for parent_idx in range(stack.size() - 1, -1, -1):
+						var inherited := str(stack[parent_idx][1])
+						if not inherited.is_empty():
+							host_op = inherited
+							arg_prefix = str(stack[parent_idx][2])
+							break
+				stack.append([c, host_op, arg_prefix, ln, i])
 			elif c in ['}', ']', ')']:
 				if not stack.is_empty():
 					stack.pop_back()
@@ -924,6 +997,7 @@ func _dict_host_at_caret() -> String:
 	if not specs.has(arg):
 		return ''
 	_dict_open_line = int(top[3])
+	_dict_open_col = int(top[4])
 	return op
 
 ## 取一行文本开头的归一化操作码（中文别名转英文）。

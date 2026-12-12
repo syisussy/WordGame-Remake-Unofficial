@@ -19,7 +19,20 @@ var typewriter: TypeWriter = null
 
 const default_text_color: Color = Color(1.0, 1.0, 1.0, 1.0)
 
-var brightness: float = 1.0
+## 画面亮度（线性 0~1，1 = 不暗）。GameData 只存值，实际表现是 Ui 上的
+## 半透明黑色遮罩：alpha = 1 - brightness（原版 light_level 三档 0.4/0.2/0）
+var brightness: float = 1.0:
+	set(val):
+		brightness = clampf(val, 0.0, 1.0)
+		var ui := _ui()
+		if ui != null:
+			ui.call('set_screen_darkness', 1.0 - brightness)
+
+## 取 Ui 单例（GameData 早于 Ui 进树时可能拿不到，调用方自行判空）
+func _ui() -> Node:
+	if not is_inside_tree():
+		return null
+	return get_tree().get_root().get_node_or_null('Ui')
 
 const fonts: Font = preload("res://fonts/Zpix-v3.1.6.ttf")
 
@@ -64,6 +77,8 @@ func _ready() -> void:
 	read_ts_dictionary()
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	__init__()
+	# 状态设置延后到本帧末：亮度遮罩要摸 /root/Ui，而 Ui 在本单例之后才进树
+	load_settings.call_deferred()
 	# logger_sink 在上面 _ready 开头已挂给 OS（Logger 是 RefCounted，不能走 autoload）
 
 
@@ -114,6 +129,13 @@ var zh_cn: bool = false:
 		zh_cn = val
 		_t_to_s_cache.clear()
 		refresh_translation()
+		# 繁簡快捷键也能改到官方状态「簡體輔助功能」：把档位同步回去并落盘，
+		# Esc 菜单下次打开显示的就是当前真实状态（菜单里改档位时档位已先写入，
+		# 这里相等就不会重复保存）
+		var lvl := 1 if val else 0
+		if _settings_loaded and int(setting_levels.get('簡體輔助功能', -1)) != lvl:
+			setting_levels['簡體輔助功能'] = lvl
+			save_settings()
 
 var _t_to_s_cache: Dictionary = {}
 
@@ -185,6 +207,212 @@ func refresh_translation() -> void:
 		node.queue_redraw()
 	if typewriter:
 		typewriter.refresh_translation()
+
+
+# ---------------- 状态设置（Esc 菜单 · 想調整狀態） ----------------
+## 官方状态：每张地图固定拥有、不可被清除（元数据里的自定义状态覆盖不掉它们）。
+## 键序 = 菜单显示顺序；值 = 档位标签（照原版档位）。
+## 状态名最多 6 个字（菜单里显示为「名字：档位」，名字后面必须带全角冒号）。
+const OFFICIAL_SETTINGS: Dictionary = {
+	'設定音效音量': ['無', '微', '小', '中', '大', '巨'],
+	'設定音樂音量': ['無', '微', '小', '中', '大', '巨'],
+	'設定畫面亮度': ['暗', '中', '亮'],
+	'簡體輔助功能': ['關', '開'],
+}
+## 官方默认档位（原版 Global.settings 默认：se/bgm = 3「中」、light = 1、ts = 0「關」）
+const OFFICIAL_DEFAULT_LEVELS: Dictionary = {
+	'設定音效音量': 3,
+	'設定音樂音量': 3,
+	'設定畫面亮度': 1,
+	'簡體輔助功能': 0,
+}
+## 档位 → 实际值。音量曲线照原版 Sound.set_se_volume / set_bgm_volume；
+## 亮度三档 → 遮罩 alpha 0.4/0.2/0（原版 UI.refresh_screen_light）
+const SE_VOLUMES: Array[float] = [0.0, 0.2, 0.4, 0.6, 0.8, 1.0]
+const BGM_VOLUMES: Array[float] = [0.0, 0.1, 0.2, 0.3, 0.5, 0.7]
+const BRIGHTNESS_LEVELS: Array[float] = [0.6, 0.8, 1.0]
+
+const SETTING_NAME_MAX := 6
+## 官方状态存用户目录（跨地图通用）；自定义状态由 MapLoader 存进地图包
+## save_data.json 的 "settings" 键，不进这里
+const SETTINGS_PATH := 'user://settings.json'
+
+## 当前所有状态的档位下标（官方 + 当前地图自定义）
+var setting_levels: Dictionary = {}
+## load_settings 是否已跑过：没跑过时 setting_levels 是空的，
+## 此时任何 save 都会把官方档位写成 0，先挡掉
+var _settings_loaded := false
+## 当前地图的自定义状态定义：名称 -> 档位标签数组（MapLoader 按元数据 new_settings 灌入）
+var extra_settings: Dictionary = {}
+
+## 全部状态名：官方在前、自定义按元数据声明顺序在后
+func setting_names() -> Array:
+	var out: Array = []
+	for k in OFFICIAL_SETTINGS:
+		out.append(k)
+	for k in extra_settings:
+		if not out.has(k):
+			out.append(k)
+	return out
+
+func is_official_setting(name: String) -> bool:
+	return OFFICIAL_SETTINGS.has(name)
+
+func has_setting(name: String) -> bool:
+	return OFFICIAL_SETTINGS.has(name) or extra_settings.has(name)
+
+func setting_options(name: String) -> Array:
+	if OFFICIAL_SETTINGS.has(name):
+		return OFFICIAL_SETTINGS[name]
+	return extra_settings.get(name, [])
+
+## 当前档位下标（缺省回 0；越界由调用方按 options 夹取）
+func setting_level(name: String) -> int:
+	return int(setting_levels.get(name, 0))
+
+## 当前档位标签（get_setting 指令拿到的就是这个字符串）
+func get_setting(name: String) -> String:
+	var opts := setting_options(name)
+	if opts.is_empty():
+		return ''
+	return str(opts[clampi(setting_level(name), 0, opts.size() - 1)])
+
+## 全部状态的副本 {状态名: [档位...]}（get_setting_list 指令用）。
+## 返回副本，脚本改它不会污染状态定义
+func setting_list() -> Dictionary:
+	var out: Dictionary = {}
+	for name in setting_names():
+		out[name] = setting_options(name).duplicate()
+	return out
+
+## 设置档位：value 可以是档位下标（int/float）也可以是档位字符串。
+## 官方状态立即落到 Sound/Music/brightness/zh_cn 并写 user://settings.json；
+## 自定义状态只记档位并写回地图包 save_data.json。返回是否成功。
+func set_setting(name: String, value) -> bool:
+	if not has_setting(name):
+		return false
+	var idx := _resolve_setting_level(name, value)
+	if idx < 0:
+		return false
+	setting_levels[name] = idx
+	_apply_setting(name)
+	if extra_settings.has(name):
+		MapLoader.write_custom_settings(custom_setting_levels())
+	else:
+		save_settings()
+	return true
+
+## 值 → 档位下标（-1 = 无效）。数字直接当索引夹取；字符串先按标签找，
+## 找不到再试数字；bool 按 0/1 处理
+func _resolve_setting_level(name: String, value) -> int:
+	var opts := setting_options(name)
+	if opts.is_empty():
+		return -1
+	if value is bool:
+		return clampi(1 if value else 0, 0, opts.size() - 1)
+	if value is int or value is float:
+		return clampi(int(value), 0, opts.size() - 1)
+	if value is String:
+		var s: String = value
+		var found := opts.find(s)
+		if found >= 0:
+			return found
+		if s.strip_edges().is_valid_int():
+			return clampi(s.strip_edges().to_int(), 0, opts.size() - 1)
+	return -1
+
+## 档位落到实际系统（自定义状态没有实际副作用）
+func _apply_setting(name: String) -> void:
+	var idx := setting_level(name)
+	match name:
+		'設定音效音量':
+			Sound.volume = SE_VOLUMES[clampi(idx, 0, SE_VOLUMES.size() - 1)]
+		'設定音樂音量':
+			Music.volume = BGM_VOLUMES[clampi(idx, 0, BGM_VOLUMES.size() - 1)]
+		'設定畫面亮度':
+			brightness = BRIGHTNESS_LEVELS[clampi(idx, 0, BRIGHTNESS_LEVELS.size() - 1)]
+		'簡體輔助功能':
+			zh_cn = idx == 1
+
+## 自定义状态的档位快照（写 save_data.json 用）
+func custom_setting_levels() -> Dictionary:
+	var out: Dictionary = {}
+	for name in extra_settings:
+		out[name] = setting_level(name)
+	return out
+
+## MapLoader 进包时灌入：defs = 元数据.new_settings，saved = save_data.json 的 settings。
+## 先清掉上一个包的自定义状态，官方状态永远保留；定义非法（名字超 6 字 /
+## 与官方重名 / 档位不是非空数组）整条跳过并报错，不让坏数据带崩菜单
+func apply_extra_settings(defs: Dictionary, saved: Dictionary) -> void:
+	for old_name in extra_settings:
+		setting_levels.erase(old_name)
+	extra_settings.clear()
+	for raw_name in defs:
+		var name := str(raw_name)
+		var options = defs[raw_name]
+		if not _valid_custom_setting(name, options):
+			continue
+		var opts: Array = []
+		for o in options:
+			opts.append(str(o))
+		extra_settings[name] = opts
+		var lvl := 0
+		if saved.has(name):
+			lvl = clampi(int(saved[name]), 0, opts.size() - 1)
+		setting_levels[name] = lvl
+
+func _valid_custom_setting(name: String, options) -> bool:
+	if name.strip_edges().is_empty():
+		printerr('[状态设置] 自定义状态名为空，忽略')
+		return false
+	if name.length() > SETTING_NAME_MAX:
+		printerr('[状态设置] 自定义状态名「%s」超过 %d 个字，忽略' % [name, SETTING_NAME_MAX])
+		return false
+	if OFFICIAL_SETTINGS.has(name):
+		printerr('[状态设置] 自定义状态名「%s」与官方状态重名，忽略' % name)
+		return false
+	if name.contains('：') or name.contains(':') or name.contains('\n'):
+		printerr('[状态设置] 自定义状态名「%s」含非法字符（：或换行），忽略' % name)
+		return false
+	if not options is Array or (options as Array).is_empty():
+		printerr('[状态设置] 自定义状态「%s」的档位不是非空数组，忽略' % name)
+		return false
+	for o in options:
+		var s := str(o)
+		if s.strip_edges().is_empty():
+			printerr('[状态设置] 自定义状态「%s」里有空档位，忽略整条' % name)
+			return false
+		if s.contains('\n'):
+			printerr('[状态设置] 自定义状态「%s」的档位含换行，忽略整条' % name)
+			return false
+	return true
+
+## 读官方状态并应用（GameData 启动时延后调用一次）。
+## 文件缺失/损坏一律走官方默认档位
+func load_settings() -> void:
+	var data = MapLoader.read_json(SETTINGS_PATH)
+	var off: Dictionary = {}
+	if data is Dictionary and data.get('official') is Dictionary:
+		off = data['official']
+	for name in OFFICIAL_SETTINGS:
+		var opts: Array = OFFICIAL_SETTINGS[name]
+		var lvl: int = OFFICIAL_DEFAULT_LEVELS[name]
+		if off.has(name):
+			lvl = clampi(int(off[name]), 0, opts.size() - 1)
+		setting_levels[name] = lvl
+	_settings_loaded = true
+	for name in OFFICIAL_SETTINGS:
+		_apply_setting(name)
+
+## 写官方状态到 user://settings.json
+func save_settings() -> void:
+	if not _settings_loaded:
+		return   # 读档前的写会把未初始化档位写成 0，宁可不写
+	var official: Dictionary = {}
+	for name in OFFICIAL_SETTINGS:
+		official[name] = setting_level(name)
+	MapLoader.write_json(SETTINGS_PATH, {'official': official})
 
 
 const animation_list:Dictionary[String, String] = {
@@ -438,6 +666,16 @@ var level_id: String = ""
 func _input(event: InputEvent) -> void:
 	if event.is_action_released("切换语言"):
 		zh_cn = not zh_cn
+		# 玩家尝试切换简体辅助功能 → 钩子；沉思界面暂停期间排队的帧
+		# 会在关闭 esc 后才由解释器执行（自动满足「关掉才执行」）
+		dispatch_lang_hook()
+
+
+## 触发 on_switch_lang（没有声明该事件的物件就什么都不发生）
+func dispatch_lang_hook() -> int:
+	if interpreter == null or not is_instance_valid(interpreter):
+		return 0
+	return interpreter.dispatch_hook('on_switch_lang')
 
 
 var hint_list: Dictionary = {

@@ -20,6 +20,7 @@ func _ready() -> void:
 	layer.layer = 100
 	add_child(layer)
 	shrink_view()
+	set_screen_darkness(_screen_darkness)
 
 
 const SHRINK_SHADER: Shader = preload('res://shaders/shrink_view.gdshader')
@@ -34,6 +35,22 @@ func shrink_view():
 	view.material = mat
 
 
+## 画面亮度遮罩：全屏半透明黑。alpha 0 = 不暗，1 = 全黑；
+## GameData.brightness（1 = 亮）传进来的是 1 - brightness。
+## 遮罩在 CanvasLayer 50，叠在地图与灰边之上、沉思界面（128）之下——
+## 调亮度时菜单本身保持可读，背景画面立刻变暗
+var _screen_darkness := 0.0
+
+func set_screen_darkness(alpha: float) -> void:
+	_screen_darkness = clampf(alpha, 0.0, 1.0)
+	if not is_inside_tree():
+		return
+	if mask.has('brightness'):
+		mask['brightness'].color = Color(0.0, 0.0, 0.0, _screen_darkness)
+	else:
+		add_mask('brightness', Color(0.0, 0.0, 0.0, _screen_darkness))
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	if not event.is_action_pressed('沉思') or GameData.int_debug:
 		return
@@ -41,6 +58,23 @@ func _unhandled_input(event: InputEvent) -> void:
 		return    # 死亡流程中不允许开沉思菜单（死亡选择界面自己管选项）
 	if is_instance_valid(_esc_ui):
 		return    # 已打开（含淡出中），本次按下交给 esc_ui 去关闭
+	# 玩家尝试打开 esc：只要场上有物件声明 on_open_esc，就挡下这次打开、
+	# 把「开门」这件事交给物件脚本（脚本里用 open_esc 决定什么时候开）
+	if GameData.interpreter != null and is_instance_valid(GameData.interpreter):
+		if GameData.interpreter.dispatch_hook('on_open_esc') > 0:
+			return
+	open_esc()
+
+
+## 打开沉思界面（玩家按键与脚本指令 open_esc 共用）。
+## 不走 on_open_esc 拦截——那条链路只在玩家按键时生效
+func open_esc() -> bool:
+	if GameData.player_dead:
+		return false
+	if is_instance_valid(_esc_ui):
+		return false
+	if GameData.base_map == null or not is_instance_valid(GameData.base_map):
+		return false
 	var player: Item = GameData.base_map.Items.find_child('player', true, false)
 	_esc_ui = ESC_UI.instantiate()
 	get_child(0).add_child(_esc_ui)
@@ -49,6 +83,15 @@ func _unhandled_input(event: InputEvent) -> void:
 		_esc_ui.can_delete = player.allow_delete_ability
 		_esc_ui.can_split = player.allow_split_ability
 		_esc_ui.reload_ability_hint()
+	return true
+
+
+## 关闭沉思界面（close_esc 指令）。没打开返回 false
+func close_esc() -> bool:
+	if not is_instance_valid(_esc_ui):
+		return false
+	_esc_ui.call('request_close')
+	return true
 
 const command_debug_object = preload("res://ui/debug/command_debug.tscn")
 

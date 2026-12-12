@@ -8,18 +8,18 @@ extends Node
 ##            │     effective_arrange_table, pack_table, unpack_table, plot_table}
 ##            ├─ 外置资源/sounds/{se,bgm} textures animations
 ##            ├─ 存档/<level_id>.json（单关卡存档）
-##            └─ save_data.json（只有 {"map": "地图名"}，存档回退点）
+##            └─ save_data.json（{"map": 回退点地图名, "settings": {自定义状态档位}}）
 ## 启动流程：启动器（外部进程）把地图包路径写进
 ## 文档/Word Game Redo/run_level.json → boot 场景读本文件 →
 ## load_pack() 解析+注册资源 → game 场景按存档/地图组数据建图。
 ## 存档语义（用户 2026-12-11 定案，勿回退）：
 ##   - data.json 已废除，没有兼容读法；退出不写任何存档文件。
 ##   - save 指令：详情写 存档/<level_id>.json；同时把回退点
-##     {"map": level_id} 写进包根 save_data.json。
+##     save_data.json 的 "map" 键写成 level_id（"settings" 键原样保留）。
 ##   - load 指令 = 回退点：读 save_data.json.map → 切到那张图并
 ##     按该图存档重建（全局变量随之回退）；没存档则回入口图全新进入。
 ##   - 切图（switch_map）绝不回退全局变量；只有 load 才回退。
-##   - has_save 检查 save_data.json 是否存在；off_save/on_save/
+##   - has_save 检查 save_data.json 的 "map" 键是否非空；off_save/on_save/
 ##     save_gvar/load_gvar 等指令已取消。
 
 const BASE_DIR_NAME := 'Word Game Redo'
@@ -42,6 +42,8 @@ var debug_mode: bool = false
 var debug_archives: Dictionary = {}
 ## debug 模式的回退点（save_data.json 的内存替身）：save 时设为当前 level_id
 var debug_save_map: String = ''
+## debug 模式的自定义状态档位（save_data.json 的 "settings" 键的内存替身）
+var debug_settings: Dictionary = {}
 ## load 专用一次性标记：restore = 本次读档要还原全局变量；
 ## fresh = 没有回退点时强制全新进入（game._ready 读完即清）
 var load_restore_vars: bool = false
@@ -50,6 +52,9 @@ var load_fresh: bool = false
 ## 玩家读档开关（off_load / on_load 指令切换）：只拦 Ctrl+Z 玩家快捷键
 ## （me.gd 的读档输入检测），脚本里的 load 指令 / death 界面的"继续"不受影响
 var player_load_enabled: bool = true
+
+## 外置 shader：id → Shader（id 规则同 textures：子目录以 / 分隔、去 .gdshader 后缀）
+var gdshaders: Dictionary = {}
 
 
 # ---------- 路径 ----------
@@ -119,6 +124,12 @@ func load_pack(path: String) -> bool:
 		metadata = {'name': path.get_file(), 'intro': '', 'version': '', 'main': 'home_0'}
 		printerr('MapLoader: 元数据.json 缺失或格式错误，使用默认值')
 
+	# 地图包自定义状态：元数据 new_settings 提供定义，save_data.json 的
+	# "settings" 键保存玩家选中的档位（官方四项不在这里，存 user://settings.json）
+	var defs = metadata.get('new_settings', {})
+	GameData.apply_extra_settings(defs if defs is Dictionary else {},
+			read_custom_settings())
+
 	# 提示表 → GameData.hint_list（null 兜底项保留）
 	var hints = read_json(pack_root.path_join('提示表.json'))
 	if hints is Dictionary:
@@ -176,6 +187,29 @@ func resolve_pack(path: String) -> String:
 	return ''
 
 
+## 把外置资源路径归一成启动时登记的 id（相对 外置资源/<资源目录>，去扩展名）。
+## 与 CommandInterpreter._external_resource_id 同一套规则，kind 新增 'shaders'。
+## kind：'se' → sounds/se/；'bgm' → sounds/bgm/；'shaders' → shaders/
+## 六种写法全折成同一个 key：
+##   外置资源://shaders/字卡.gdshader / 外置资源://shaders/字卡
+##   shaders/字卡.gdshader / shaders/字卡
+##   字卡.gdshader / 字卡            →  "字卡"
+func external_resource_id(path: String, kind: String) -> String:
+	var p := path.strip_edges().replace('\\', '/')
+	for scheme: String in ['外置资源://', '外置资源:/', '外置资源/']:
+		if p.begins_with(scheme):
+			p = p.trim_prefix(scheme)
+			break
+	match kind:
+		'se':
+			p = p.trim_prefix('sounds/se/')
+		'bgm':
+			p = p.trim_prefix('sounds/bgm/')
+		'shaders':
+			p = p.trim_prefix('shaders/')
+	return p.get_basename()
+
+
 # ---------- 外置资源注册 ----------
 
 ## 外置资源优先：音效 id 与内置同名时**覆盖内置**（地图作者可替换原生音效）；
@@ -188,6 +222,7 @@ func _register_resources() -> void:
 	# 序列帧 + 解释器程序化动画足够表达
 	_scan_external('animations', GameData.external_animations, ['.png', '.jpg', '.ogg'],
 			true)
+	_register_shaders()
 
 ## 递归登记外置资源到 id → 绝对路径表（textures/animations 目前只登记不预载，
 ## 消费侧按需接入）；include_dirs = 目录本身也作为 id 登记（帧序列/视频形态）
@@ -220,6 +255,32 @@ func _scan_external_dir(dir: DirAccess, target: Dictionary, exts: Array,
 	dir.list_dir_end()
 
 
+
+## 外置 shader：外置资源/shaders/**/*.gdshader → 读文本建 Shader 资源，
+## 登记进 GameData.gdshaders。id 规则与 textures 相同（子目录以 / 分隔、
+## 取文件名去后缀）。shader 必须当场加载——它不是能延迟加载的路径资源
+func _register_shaders() -> void:
+	var paths := {}
+	_scan_external('shaders', paths, ['.gdshader'])
+	for id in paths:
+		var shader := _load_shader(paths[id])
+		if shader != null:
+			gdshaders[id] = shader
+
+## .gdshader 文本 → Shader 资源。文件打不开返回 null（该条跳过、不登记）
+func _load_shader(path: String) -> Shader:
+	var fa := FileAccess.open(path, FileAccess.READ)
+	if fa == null:
+		printerr('MapLoader: shader 读取失败 "%s"' % path)
+		return null
+	var text := fa.get_as_text()
+	fa.close()
+	var shader := Shader.new()
+	shader.code = text
+	return shader
+
+
+
 # ---------- 存档 ----------
 
 ## 取指定关卡的单关卡存档（存档/<level_id>.json）；没有则返回空字典。
@@ -247,21 +308,59 @@ func read_save_map() -> String:
 	return ''
 
 
-## 是否有存档 = 包根存在 save_data.json（调试模式看内存回退点）
+## 是否有存档 = save_data.json 里有非空 "map" 键（调试模式看内存回退点）。
+## 改判键而不是文件存在性：save_data.json 还存自定义状态档位，只有设置、
+## 从没 save 过的包不能算「有存档」
 func has_save() -> bool:
 	if debug_mode:
 		return debug_save_map != ''
-	return pack_root != '' and FileAccess.file_exists(save_data_path())
+	return read_save_map() != ''
 
 
-## 写入回退点 save_data.json：只写 {"map": 地图名}（调试模式只进内存）
+## 写入回退点 save_data.json：读写整份文件、只改 "map" 键——
+## "settings"（自定义状态档位）要原样保留（调试模式只进内存）
 func write_save_map(level_id: String) -> void:
 	if debug_mode:
 		debug_save_map = level_id
 		return
 	if pack_root == '':
 		return
-	write_json(save_data_path(), {'map': level_id})
+	var data := _read_save_file()
+	data['map'] = level_id
+	write_json(save_data_path(), data)
+
+
+## 读整份 save_data.json（调试模式拼内存替身）。文件缺失/损坏返回空字典。
+## 无 debug 分支，供 write_custom_settings 合并写用
+func _read_save_file() -> Dictionary:
+	var data = read_json(save_data_path())
+	return data if data is Dictionary else {}
+
+
+## 当前地图自定义状态的档位（save_data.json 的 "settings" 键；debug 模式读内存）
+func read_custom_settings() -> Dictionary:
+	if debug_mode:
+		return debug_settings.duplicate(true)
+	var data := _read_save_file()
+	if data.get('settings') is Dictionary:
+		return data['settings']
+	return {}
+
+
+## 写自定义状态档位：合并进 save_data.json，回退点 "map" 原样保留；
+## 档位清空就不留 "settings" 键。调试模式只进内存（不落盘）
+func write_custom_settings(levels: Dictionary) -> void:
+	if debug_mode:
+		debug_settings = levels.duplicate(true)
+		return
+	if pack_root == '':
+		return
+	var data := _read_save_file()
+	if levels.is_empty():
+		data.erase('settings')
+	else:
+		data['settings'] = levels.duplicate(true)
+	write_json(save_data_path(), data)
 
 ## 采集运行中地图的状态 → 存档 Dictionary（对照文档 data.json 结构；
 ## schedule 为解释器运行态快照，预留字段暂存 {}）
@@ -295,6 +394,7 @@ func collect_save(base_map: BaseMap) -> Dictionary:
 			'level': child.level,
 			'show_direction_marker': child.show_direction_marker,
 			'footsteps': child.footsteps,
+			'shader_ref': child.shader_ref,
 		}
 		if child.name == 'player':
 			player = ob
@@ -419,9 +519,10 @@ func apply_map_data(bm: BaseMap, data: Dictionary, run_on_start: bool) -> void:
 	elif data.get('size') is Array and (data['size'] as Array).size() == 2:
 		var gs: Array = data['size']
 		bm.size = Vector2i(maxi(32, int(gs[0])) - 1, maxi(18, int(gs[1])) - 1)
-	# 摄像机跟随开关（地图顶层字段，默认开；存档形态没这字段就保持现状）
+	# 旧地图字段同时初始化两个跟随轴；运行时可用 camera_follow 分别修改。
 	if data.has('camera_follow_player'):
-		bm.camera_follow_player = bool(data['camera_follow_player'])
+		bm.camera_follow_player_x = bool(data['camera_follow_player'])
+		bm.camera_follow_player_y = bool(data['camera_follow_player'])
 	if data.has('items_table'):
 		# 存档形态：物件表/玩家表与 init_item/init_player 同构
 		bm.effective_arrange_table = str(data.get('effective_arrange_table', ''))
